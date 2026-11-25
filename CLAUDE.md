@@ -1,0 +1,29 @@
+# Grimhollow Manor — Project Rules for Claude
+
+## The game
+3D first-person adventure in a GIANT, confusing, abandoned mansion. The player is locked inside
+and must find 8 Gate Keys to escape. Should take hours to beat. Should look as realistic as a browser allows.
+Full design notes: `docs/game-plan.md`.
+
+## Tech
+- Three.js + Vite, plain JavaScript (no TypeScript, no frameworks).
+- Run with `npm run dev` (port 5190 — 5173 is reserved for Chore Pool, 5180 is used by other games).
+- Realistic look: CC0 textures/models (Poly Haven, ambientCG), good lighting, fog. Build gameplay
+  in plain shapes first, then make it pretty. Watch performance (load only nearby rooms).
+
+## Free tools only
+- Only free tools, libraries, and assets. No paid APIs, no API keys, no paid AI services.
+- Downloaded art/sound must be CC0 or free-for-any-use. Note the source in `docs/credits.md`.
+
+## Commits
+- Local git only (no GitHub remote). Do not push.
+- No `Co-Authored-By:` trailer. Git username: Sodagaming67.
+- Commit after each finished step so long unattended work is saved in pieces.
+
+## Working unattended
+For big requests:
+1. Break it into steps, finish and commit each before the next.
+2. Keep `docs/PROGRESS.md` updated: done, untested, and what the user should test.
+
+## Communication
+- User is a beginner — plain language, no jargon, short answers.

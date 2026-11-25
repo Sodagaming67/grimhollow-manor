@@ -1,0 +1,41 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #05060a; color: #d8d2c4; font-family: 'Cinzel', Georgia, serif; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#flash { position: fixed; inset: 0; background: #cfd8ff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+
+#title-screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
+  align-items: center; padding: 8vh 16px 5vh;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.75) 100%);
+  animation: fadein 3s ease-out;
+}
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+.title-block { text-align: center; }
+h1 {
+  font-family: 'Cinzel Decorative', serif; font-size: clamp(2.4rem, 8vw, 6rem); line-height: 1;
+  color: #e9e1cf; letter-spacing: 0.04em;
+  text-shadow: 0 0 18px rgba(0,0,0,0.9), 0 0 40px rgba(120,140,200,0.25), 0 4px 2px #000;
+  animation: flicker 7s infinite;
+}
+h1 span { display: block; font-size: 0.55em; letter-spacing: 0.35em; margin-top: 0.2em; color: #b9ad94; }
+.tagline { margin-top: 1.2rem; font-size: clamp(0.85rem, 2vw, 1.1rem); color: #8f8877; letter-spacing: 0.15em; font-style: italic; }
+@keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.6; } 94% { opacity: 1; } 96% { opacity: 0.75; } }
+
+.menu { display: flex; flex-direction: column; gap: 0.6rem; align-items: center; }
+.menu button, .popup-box button {
+  font-family: 'Cinzel', serif; font-size: clamp(1rem, 2.4vw, 1.35rem); letter-spacing: 0.25em; text-transform: uppercase;
+  background: none; border: none; color: #cfc6b2; padding: 0.5rem 1.6rem; cursor: pointer;
+  text-shadow: 0 2px 6px #000; transition: color 0.3s, letter-spacing 0.3s, text-shadow 0.3s;
+}
+.menu button:hover:not(:disabled), .popup-box button:hover {
+  color: #fff3d6; letter-spacing: 0.32em; text-shadow: 0 0 12px rgba(255,200,120,0.6), 0 2px 6px #000;
+}
+.menu button:disabled { color: #4d4a43; cursor: default; }
+
+.hint { font-size: 0.8rem; color: #5f5a50; letter-spacing: 0.2em; transition: opacity 1s; }
+
+#popup { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#popup.hidden { display: none; }
+.popup-box { max-width: 460px; text-align: center; border: 1px solid #3a352c; background: rgba(12,12,16,0.92); padding: 2rem 1.5rem; }
+.popup-box p { line-height: 1.7; margin-bottom: 1.2rem; white-space: pre-line; color: #bdb5a3; }

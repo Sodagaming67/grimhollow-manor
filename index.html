@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grimhollow Manor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="flash"></div>
+  <div id="title-screen">
+    <div class="title-block">
+      <h1>Grimhollow<span>Manor</span></h1>
+      <p class="tagline">The door is locked. The house is awake.</p>
+    </div>
+    <nav class="menu">
+      <button id="btn-new">New Game</button>
+      <button id="btn-continue" disabled>Continue</button>
+      <button id="btn-credits">Credits</button>
+    </nav>
+    <p class="hint" id="sound-hint">Click anywhere for sound</p>
+  </div>
+  <div id="popup" class="hidden">
+    <div class="popup-box">
+      <p id="popup-text"></p>
+      <button id="popup-close">Back</button>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
