@@ -11,10 +11,12 @@ import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_L
 import { makePlayer, RADIUS } from './player.js';
 import { makeHud, makeStarKey } from './hud.js';
 import { surfaces, railings, STAIR } from './stairs.js';
-import { buildMazeWing } from './maze.js';
+import { buildMaze } from './maze.js';
+import { buildPool } from './pool.js';
 import './hall.css';
 
-const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks'];
+const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks',
+  'long_white_tiles', 'marble_tiles', 'marble_mosaic_tiles'];
 // Called from the title screen so the textures download while you're still on the menu
 export function preload() { return preloadTextures(TEXTURES); }
 
@@ -41,7 +43,14 @@ export async function startHall(renderer, audio) {
   await preloadTextures(TEXTURES);
   makeMaterials();
   buildRoom(scene);
-  const wings = [buildMazeWing(scene, 1, 101), buildMazeWing(scene, -1, 202)];
+  // Upstairs: two maze wings (one behind each balcony door). Both exit into the pool maze behind them.
+  const wings = [
+    buildMaze(scene, { X0: 9.6, Z0: 3, COLS: 9, ROWS: 12, mirror: 1, seed: 101, doors: [{ side: 'w', i: 7 }, { side: 's', i: 7 }], landmark: 'piano' }),
+    buildMaze(scene, { X0: 9.6, Z0: 3, COLS: 9, ROWS: 12, mirror: -1, seed: 202, doors: [{ side: 'w', i: 7 }, { side: 's', i: 5 }], landmark: 'statue' }),
+  ];
+  // The pool maze: a giant pool hall in the middle, and an exit south to the mall
+  const poolMaze = buildMaze(scene, { X0: -63.6, Z0: -69, COLS: 21, ROWS: 10, seed: 303, doors: [{ side: 's', i: 9 }], skipNorth: true, reserved: { c0: 7, r0: 2, w: 7, h: 6 } });
+  const pool = buildPool(scene);
   const light = buildLighting(scene);
 
   // Where you can walk: the hall, the side rooms, and the archways between them
@@ -59,8 +68,11 @@ export async function startHall(renderer, audio) {
     walkable.push(...w.rects);
     surfaces.push({ ...w.surface, h: () => STAIR.topY, solid: false });
   }
+  walkable.push(...poolMaze.rects, ...pool.rects);
+  for (const m of [...wings, poolMaze]) for (const s of m.sills) surfaces.push({ ...s, h: () => STAIR.topY, solid: false });
+  surfaces.push(...pool.surfaces);
   // Stairs, landing, balconies: what you stand on and what blocks you
-  const inRect = (x, z, r, pad) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
+  const inRect = (x, z, r, pad) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
   const level = {
     groundAt(x, z, feet) {
       let best = heightAt(x, z);
@@ -124,7 +136,7 @@ export async function startHall(renderer, audio) {
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
-  for (const w of wings) things.push(...w.things);
+  for (const w of [...wings, poolMaze]) things.push(...w.things);
   for (const s of sideRooms) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
@@ -224,6 +236,7 @@ export async function startHall(renderer, audio) {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     player.update(dt);
+    light.follow(camera.position);
     light.beamMat.uniforms.uTime.value = timer.getElapsed();
     light.dust.rotation.y = Math.sin(timer.getElapsed() * 0.05) * 0.01;
     light.dust.position.y = Math.sin(timer.getElapsed() * 0.2) * 0.1;

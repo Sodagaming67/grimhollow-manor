@@ -625,7 +625,7 @@ export function buildLighting(scene) {
   sun.target.position.set(0, 0, -L / 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 });
+  Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -705,5 +705,13 @@ export function buildLighting(scene) {
   }));
   scene.add(dust);
 
-  return { beamMat, dust, sunDir };
+  // The sun's shadow area moves with you (the mansion is too big to cover all at once)
+  const snap = 2;
+  const follow = (pos) => {
+    const x = Math.round(pos.x / snap) * snap, z = Math.round(pos.z / snap) * snap;
+    if (sun.target.position.x === x && sun.target.position.z === z) return;
+    sun.target.position.set(x, 0, z);
+    sun.position.copy(sunDir).multiplyScalar(120).add(sun.target.position);
+  };
+  return { beamMat, dust, sunDir, follow };
 }
