@@ -1,5 +1,7 @@
 # Progress
 
+**Version 1.0: finished (2026-11-25).** Beat the Caretaker in the Food Hall to win.
+
 ## Done
 - Project set up (Three.js + Vite, port 5190)
 - Title screen: 3D mansion in a storm (rain, lightning, fog, moon), menu buttons
