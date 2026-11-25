@@ -34,6 +34,20 @@
   - Landmarks: grand piano (right wing), giant broken statue (left wing)
   - Tested: every cell in both wings can be reached; can't walk into the maze from downstairs
 
+- **Pool maze**: both wings exit (far end) into a third, bigger maze (21 x 10 cells)
+  - In its middle: a **giant abandoned pool hall**: drained pool (shallow steps, deep end with
+    murky water), lane rope on the bottom, algae, leaves, bleachers you can climb, diving tower
+    with a snapped board, starting blocks, toppled lifeguard chair, broken skylight, tree, vines
+  - The pool hall has a door on every side, so it connects the two wings
+- **Hollowbrook Mall** (exit at the south of the pool maze): 120 m long, two floors
+  - 39 shops (clothing, toys, books, electronics, candy, shoes, records, arcade, sports, pharmacy,
+    diner, pets, jewelry, furniture, empty "for lease"), each with a sign (letters missing)
+  - Store fronts: open, glass with a door, half-down shutter (walk under), or rusted shut
+  - Atrium with broken skylight, 2 stopped escalators, 2 bridges, railings, dry fountain with coins,
+    overgrown trees, benches, kiosks, shopping carts, directory board, puddles, a "GRAND SALE" banner
+  - One sign still flickers
+- Tested by script: everything is reachable (all wings, pool, bleachers, mall, escalators, upstairs shops)
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms

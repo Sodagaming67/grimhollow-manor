@@ -13,6 +13,7 @@ import { makeHud, makeStarKey } from './hud.js';
 import { surfaces, railings, STAIR } from './stairs.js';
 import { buildMaze } from './maze.js';
 import { buildPool } from './pool.js';
+import { buildMall } from './mall.js';
 import './hall.css';
 
 const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks',
@@ -51,6 +52,7 @@ export async function startHall(renderer, audio) {
   // The pool maze: a giant pool hall in the middle, and an exit south to the mall
   const poolMaze = buildMaze(scene, { X0: -63.6, Z0: -69, COLS: 21, ROWS: 10, seed: 303, doors: [{ side: 's', i: 9 }], skipNorth: true, reserved: { c0: 7, r0: 2, w: 7, h: 6 } });
   const pool = buildPool(scene);
+  const mall = buildMall(scene);
   const light = buildLighting(scene);
 
   // Where you can walk: the hall, the side rooms, and the archways between them
@@ -71,6 +73,9 @@ export async function startHall(renderer, audio) {
   walkable.push(...poolMaze.rects, ...pool.rects);
   for (const m of [...wings, poolMaze]) for (const s of m.sills) surfaces.push({ ...s, h: () => STAIR.topY, solid: false });
   surfaces.push(...pool.surfaces);
+  walkable.push(...mall.rects);
+  surfaces.push(...mall.surfaces);
+  railings.push(...mall.railings);
   // Stairs, landing, balconies: what you stand on and what blocks you
   const inRect = (x, z, r, pad) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
   const level = {
@@ -136,7 +141,7 @@ export async function startHall(renderer, audio) {
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
-  for (const w of [...wings, poolMaze]) things.push(...w.things);
+  for (const w of [...wings, poolMaze, mall]) things.push(...w.things);
   for (const s of sideRooms) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
@@ -237,6 +242,7 @@ export async function startHall(renderer, audio) {
     const dt = Math.min(timer.getDelta(), 0.05);
     player.update(dt);
     light.follow(camera.position);
+    mall.update(timer.getElapsed());
     light.beamMat.uniforms.uTime.value = timer.getElapsed();
     light.dust.rotation.y = Math.sin(timer.getElapsed() * 0.05) * 0.01;
     light.dust.position.y = Math.sin(timer.getElapsed() * 0.2) * 0.1;
