@@ -73,11 +73,25 @@
     the sun only redo shadows when needed): ~4000 draw steps, ~2 million triangles per frame.
   - Shadows after this change were NOT re-checked by screenshot (user said skip).
 
+- **Endless Stairway** (secret): an old staff door, left open a crack, in the back corner of an empty shop on the
+  mall's ground floor (south side). Behind it: a short hallway into a giant pastel shaft of stairs.
+  - Stairs spiral up around the walls and truly never end, up or down (the stairs are copied above and below you
+    and move with you; pink haze hides the ends). A long staircase bridge crosses the middle.
+  - Floating stairs that make no sense: upside-down, sideways, straight up, a door frame standing alone
+  - Doors painted on the walls (press E). Only the lap you came in on has the real door and a lantern,
+    so you can get lost going up or down. Lantern = new checkpoint "Endless Stairway".
+  - Tested by script: walk 3 laps up, 5 laps down, across the bridge — smooth, no falling off edges
+- **Saving got better**: the game now saves your exact spot (not just the last lantern) every 5 s and when the page
+  closes or reloads. Continue puts you right back where you were. Works without lighting any lantern.
+  The game always uses port 5190 now (saves are tied to the address). Tested by script.
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
 
 ## What to test
+- Find the secret door in the mall (empty shop, ground floor, back wall). Climb the stairway — does it feel endless?
+- Play a bit, reload the page, press Continue: are you back on the same spot?
 - Light some lanterns, press C and jump between them; quit, reload the page, press Continue
 - Explore the pool maze, the pool, and the mall (both floors, escalators, shops)
 - Go through both balcony doors and explore the mazes (use the flashlight). Do they feel confusing enough?

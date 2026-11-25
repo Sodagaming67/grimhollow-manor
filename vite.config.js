@@ -1,2 +1,4 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './' });
+// Always the same port: saved games live in the browser under this exact address,
+// so a different port would look like an empty save.
+export default defineConfig({ base: './', server: { port: 5190, strictPort: true } });

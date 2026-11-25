@@ -66,11 +66,22 @@ export function buildMall(scene) {
     });
   }
   const shopInfo = buildShops(g, shops, rng);   // decides names and types, fills the shops, makes signs
+  // the empty shop where the old shotgun lies, and a different ground-floor shop on the south side with a secret door in the back
+  const gunShop = shops.find((s) => s.type === 'vacant' && s.state !== 'closed') || shops.find((s) => s.state !== 'closed');
+  const southOpen = shops.filter((s) => s !== gunShop && s.row === 's' && s.floor === 1 && s.state !== 'closed');
+  const secretShop = southOpen.find((s) => s.type === 'vacant') || southOpen[0];
+  const secretDoor = { x: secretShop.x0 + 1.6, z: K.zS, y: K.F1, shop: secretShop };
 
   // ----- walls -----
   const walls = [];
   const plain = new THREE.Color(0.72, 0.7, 0.66);
-  walls.push(boxGeo(K.x1 - K.x0 + 0.3, K.ROOF - K.F1, 0.3, 0, (K.F1 + K.ROOF) / 2, K.zS, null, 3));
+  // the south wall, with a doorway cut in it for the secret door
+  {
+    const a = secretDoor.x - 0.8, b = secretDoor.x + 0.8, top = K.F1 + 2.6, xl = K.x0 - 0.15, xr = K.x1 + 0.15;
+    walls.push(boxGeo(a - xl, K.ROOF - K.F1, 0.3, (xl + a) / 2, (K.F1 + K.ROOF) / 2, K.zS, null, 3));
+    walls.push(boxGeo(xr - b, K.ROOF - K.F1, 0.3, (b + xr) / 2, (K.F1 + K.ROOF) / 2, K.zS, null, 3));
+    walls.push(boxGeo(b - a, K.ROOF - top, 0.3, secretDoor.x, (top + K.ROOF) / 2, K.zS, null, 3));
+  }
   walls.push(boxGeo(0.3, K.ROOF - K.F1, K.zN - K.zS, K.x0, (K.F1 + K.ROOF) / 2, (K.zN + K.zS) / 2, null, 3));
   walls.push(boxGeo(0.3, K.ROOF - K.F1, K.zN - K.zS, K.x1, (K.F1 + K.ROOF) / 2, (K.zN + K.zS) / 2, null, 3));
   walls.push(boxGeo(K.x1 - K.x0 + 0.3, K.ROOF - 14.5, 0.3, 0, (14.5 + K.ROOF) / 2, K.zN, null, 3));
@@ -338,5 +349,5 @@ export function buildMall(scene) {
     ...ESC.map((e) => ({ x0: Math.min(e.xb, e.xt) - 0.5, x1: Math.max(e.xb, e.xt) + 0.5, z0: ESC_Z0, z1: ESC_Z1, y0: K.F1 - 2, y1: K.F2 + 3 })),
     ...shopInfo.rects,
   ];
-  return { surfaces, railings, rects, things: shopInfo.things, update: shopInfo.update, shops };
+  return { surfaces, railings, rects, things: shopInfo.things, update: shopInfo.update, shops, gunShop, secretDoor };
 }

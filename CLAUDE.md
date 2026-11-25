@@ -11,6 +11,10 @@ Full design notes: `docs/game-plan.md`.
 - Realistic look: CC0 textures/models (Poly Haven, ambientCG), good lighting, fog. Build gameplay
   in plain shapes first, then make it pretty. Watch performance (load only nearby rooms).
 
+## Saves (keep the player's progress!)
+- Saves live in the browser (localStorage key `grimhollow-save-v1`, port 5190). Never rename the key or change the port.
+- New save fields must be optional; old saves must still load. A saved spot that's no longer walkable falls back to the last lantern.
+
 ## Free tools only
 - Only free tools, libraries, and assets. No paid APIs, no API keys, no paid AI services.
 - Downloaded art/sound must be CC0 or free-for-any-use. Note the source in `docs/credits.md`.

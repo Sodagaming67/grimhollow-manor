@@ -16,6 +16,7 @@ import { surfaces, railings, STAIR } from './stairs.js';
 import { buildMaze } from './maze.js';
 import { buildPool } from './pool.js';
 import { buildMall } from './mall.js';
+import { buildStairway } from './stairway.js';
 import './hall.css';
 
 const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks',
@@ -34,6 +35,8 @@ export async function startHall(renderer, audio, opts = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdfe5ea);
   scene.fog = new THREE.FogExp2(0xb8b2a6, 0.0055);
+  const AIR = { color: scene.fog.color.clone(), density: scene.fog.density, bg: scene.background.clone() };
+  const HAZE = { color: new THREE.Color(0xe9cdd6), density: 0.024 };
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.22;
@@ -55,6 +58,7 @@ export async function startHall(renderer, audio, opts = {}) {
   const poolMaze = buildMaze(scene, { X0: -63.6, Z0: -69, COLS: 21, ROWS: 10, seed: 303, doors: [{ side: 's', i: 9 }], skipNorth: true, reserved: { c0: 7, r0: 2, w: 7, h: 6 } });
   const pool = buildPool(scene);
   const mall = buildMall(scene);
+  const stair = buildStairway(scene, mall.secretDoor);
   const light = buildLighting(scene);
 
   // Where you can walk: the hall, the side rooms, and the archways between them
@@ -78,20 +82,23 @@ export async function startHall(renderer, audio, opts = {}) {
   walkable.push(...mall.rects);
   surfaces.push(...mall.surfaces);
   railings.push(...mall.railings);
+  walkable.push(...stair.rects);
+  surfaces.push(...stair.surfaces);
   // Stairs, landing, balconies: what you stand on and what blocks you
   const inRect = (x, z, r, pad) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
   const level = {
     groundAt(x, z, feet) {
-      let best = heightAt(x, z);
+      // the Endless Stairway has no ground at all, only stairs
+      let best = stair.inShaft(x, z) ? -Infinity : heightAt(x, z);
       for (const s of surfaces) {
         if (!inRect(x, z, s, 0)) continue;
-        const h = s.h(x, z);
+        const h = s.h(x, z, feet);
         if (h <= feet + 0.65 && h > best) best = h;
       }
-      return best;
+      return best === -Infinity ? feet : best;
     },
     blocked(x, z, feet) {
-      for (const s of surfaces) if (s.solid && inRect(x, z, s, RADIUS) && s.h(x, z) > feet + 0.65) return true;
+      for (const s of surfaces) if (s.solid && inRect(x, z, s, RADIUS) && s.h(x, z, feet) > feet + 0.65) return true;
       for (const r of railings) {
         if (!inRect(x, z, r, RADIUS)) continue;
         const y = r.y(x, z);
@@ -149,7 +156,7 @@ export async function startHall(renderer, audio, opts = {}) {
   addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, ITEMS.starkey, 'A small golden key shaped like a star.');
   // an old shotgun left behind in an empty store in the mall
   {
-    const s = mall.shops.find((sh) => sh.type === 'vacant' && sh.state !== 'closed') || mall.shops.find((sh) => sh.state !== 'closed');
+    const s = mall.gunShop;
     const gun = makeShotgun();
     gun.rotation.y = 0.6;
     addPickup(gun, s.x0 + 7, s.y + 0.06, s.front + s.dir * 7, ITEMS.shotgun,
@@ -165,21 +172,32 @@ export async function startHall(renderer, audio, opts = {}) {
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
-  for (const w of [...wings, poolMaze, mall]) things.push(...w.things);
+  for (const w of [...wings, poolMaze, mall, stair]) things.push(...w.things);
+  // the doors painted on the stairway walls are on every lap: use the copy closest to you
+  for (const d of stair.doorSpots) things.push({ x: d.x, z: d.z, msg: d.msg, get y() { return stair.nearH(d.base, player.feet); } });
   for (const s of sideRooms) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
   }
 
   // ---------- Checkpoints and saving ----------
+  if (!CHECKPOINTS.some((c) => c.id === 'stairs')) CHECKPOINTS.push(stair.checkpoint);
   const checkpoints = buildCheckpoints(scene);
   const game = { reached: new Set(), last: 'hall', picked: new Set(), opened: new Set() };
-  const save = () => writeSave({
-    reached: [...game.reached], last: game.last, health: hud.health,
-    items: hud.ids(), picked: [...game.picked], opened: [...game.opened],
-  });
+  // Saves keep your exact spot too, so reloading the page (or a game update) puts you right back where you were.
+  let started = false;
+  const save = () => {
+    if (!started || dead) return;
+    const p = camera.position;
+    writeSave({
+      reached: [...game.reached], last: game.last, health: hud.health,
+      items: hud.ids(), picked: [...game.picked], opened: [...game.opened],
+      pos: { x: p.x, z: p.z, feet: player.feet, yaw: camera.rotation.y, pitch: camera.rotation.x },
+    });
+  };
   const goTo = (cp) => {
-    player.teleport(cp.x + 1.2, cp.z + 0.6, cp.y);
+    const [x, z] = cp.spawn || [cp.x + 1.2, cp.z + 0.6];
+    player.teleport(x, z, cp.y);
     camera.rotation.set(0, 0, 0);
   };
   const openThing = (t) => {
@@ -200,9 +218,21 @@ export async function startHall(renderer, audio, opts = {}) {
     for (const id of saved.items || []) if (ITEMS[id]) hud.add(ITEMS[id]);
     for (const id of saved.opened || []) { const t = things.find((th) => th.id === id); if (t) openThing(t); }
     hud.setHealth(saved.health ?? 100);
-    goTo(CHECKPOINTS.find((c) => c.id === game.last) || CHECKPOINTS[0]);
+    const pos = saved.pos;
+    // back to your exact spot, if it's still a place you can stand (the map may have changed in an update)
+    if (pos && [pos.x, pos.z, pos.feet].every(Number.isFinite) && player.canStand(pos.x, pos.z, pos.feet)) {
+      player.teleport(pos.x, pos.z, pos.feet);
+      camera.rotation.set(pos.pitch || 0, pos.yaw || 0, 0);
+    } else {
+      saved.pos = null;
+      goTo(CHECKPOINTS.find((c) => c.id === game.last) || CHECKPOINTS[0]);
+    }
   }
-  setInterval(() => { if (game.reached.size) save(); }, 20000); // keep health and items saved as you go
+  // keep everything saved as you go, and right before the page closes or reloads
+  setInterval(save, 5000);
+  addEventListener('pagehide', save);
+  addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   function chime() {
     if (!audio) return;
     const c = audio.ctx, now = c.currentTime;
@@ -296,7 +326,7 @@ export async function startHall(renderer, audio, opts = {}) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer, stair, scene, save };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
@@ -325,7 +355,9 @@ export async function startHall(renderer, audio, opts = {}) {
     figure.userData = { mats: [shadow, eyeMat], t: -1 };
     scene.add(figure);
   }
-  if (!cam) ui.intro(() => { player.controls.lock(); if (figure) figure.userData.t = 0; }, saved ? CHECKPOINTS.find((c) => c.id === game.last).name : null);
+  const startPlaying = () => { started = true; save(); player.controls.lock(); if (figure) figure.userData.t = 0; };
+  if (cam) started = true;
+  else ui.intro(startPlaying, saved ? (saved.pos ? 'where you left off' : `by the lantern in the ${CHECKPOINTS.find((c) => c.id === game.last).name}`) : null);
   player.controls.addEventListener('lock', () => ui.paused(false));
   player.controls.addEventListener('unlock', () => ui.paused(true, () => player.controls.lock()));
 
@@ -342,11 +374,11 @@ export async function startHall(renderer, audio, opts = {}) {
       pickups.splice(pickups.indexOf(p), 1);
       game.picked.add(p.item.id);
       ui.toast(p.msg, 6000);
-      if (game.reached.size) save();
+      save();
     } else if (near.needs && hud.has(near.needs)) {
       ui.toast(near.opened, 6000);
       openThing(near);
-      if (game.reached.size) save();
+      save();
     } else ui.toast(near.msg, 4000);
   });
   renderer.setAnimationLoop(() => {
@@ -356,6 +388,15 @@ export async function startHall(renderer, audio, opts = {}) {
     gun.update(dt, player.moving);
     light.follow(camera.position);
     mall.update(timer.getElapsed());
+    stair.update(player.feet);
+    // pastel haze inside the Endless Stairway hides where it ends (if it ends)
+    {
+      const inside = stair.inside(camera.position.x, camera.position.z);
+      const k = 1 - Math.exp(-dt * 3);
+      scene.fog.density += ((inside ? HAZE.density : AIR.density) - scene.fog.density) * k;
+      scene.fog.color.lerp(inside ? HAZE.color : AIR.color, k);
+      scene.background.lerp(inside ? HAZE.color : AIR.bg, k);
+    }
     if (figure && figure.userData.t >= 0) {
       // stands still for a moment, turns, then drifts into the back wall and fades out
       const f = figure.userData;
@@ -452,7 +493,7 @@ function makeUI() {
       if (continueAt) {
         const ps = $('hall-intro').querySelectorAll('p');
         ps[0].textContent = 'Welcome back.';
-        ps[1].textContent = `You wake by the lantern in the ${continueAt}.`;
+        ps[1].textContent = `You wake ${continueAt}.`;
         ps[2].textContent = 'The house is still waiting.';
       }
       $('hall-intro').classList.remove('hidden');

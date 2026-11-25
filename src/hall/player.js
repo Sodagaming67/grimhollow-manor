@@ -90,5 +90,9 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
     vel.set(0, 0, 0); vy = 0; grounded = true;
   }
 
-  return { controls, update, teleport, get moving() { return Math.hypot(vel.x, vel.z) > 0.5; }, get flashOn() { return flashOn; }, get feet() { return feet; } };
+  // could you stand here? (used to check a saved spot is still a real place)
+  const canStand = (x, z, f) => walkable.some((r) => x > r.x0 + RADIUS && x < r.x1 - RADIUS && z > r.z0 + RADIUS && z < r.z1 - RADIUS
+    && (r.y0 === undefined || (f >= r.y0 && f <= r.y1))) && !level.blocked(x, z, f);
+
+  return { controls, update, teleport, canStand, get moving() { return Math.hypot(vel.x, vel.z) > 0.5; }, get flashOn() { return flashOn; }, get feet() { return feet; } };
 }
