@@ -20,10 +20,10 @@
     two snapped steps, rubble on every step, fallen chandelier with crystals everywhere,
     broken back windows with daylight and bushes, sheet-covered furniture
   - Real climbing: walk up stairs, stand on landing/balconies, railings stop you, you can fall
-- **Health**: bar top-left. Falls from high up hurt (balcony jump = most of your health).
+- **Health**: bar top-left. Falls from high up hurt a little (balcony jump = about 22 health).
   At 0 you black out and wake by the front door.
 - **Inventory**: 6 slots at the bottom (keys 1-6 or mouse wheel). Flashlight in slot 1.
-  - Star Key on the right balcony, a Diary Page on the landing
+  - Star Key on the right balcony
   - Star Key opens the little door under the LEFT stairs
 - **Faster loading**: room build went from ~3.9 s to ~0.8 s; textures download during the title screen
 
@@ -32,7 +32,7 @@
 - Walking over rubble piles, going into the side rooms
 
 ## What to test
-- Climb the staircase to both balconies; find the Star Key and Diary Page
+- Climb the staircase to both balconies; find the Star Key
 - Use the Star Key on the little door under the left stairs
 - Jump off a balcony (you should lose health)
 - Does the game load faster now?

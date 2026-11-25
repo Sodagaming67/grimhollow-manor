@@ -9,7 +9,7 @@ import { preloadTextures } from './util.js';
 import { makeMaterials } from './architecture.js';
 import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_LEN, sideRooms } from './room.js';
 import { makePlayer, RADIUS } from './player.js';
-import { makeHud, makeStarKey, makePage } from './hud.js';
+import { makeHud, makeStarKey } from './hud.js';
 import { surfaces, railings, STAIR } from './stairs.js';
 import './hall.css';
 
@@ -79,9 +79,9 @@ export async function startHall(renderer, audio) {
   hud.add({ id: 'flashlight', name: 'Flashlight  (F)', icon: '🔦' });
   let dead = false;
   const onLand = (fall) => {
-    if (fall < 3.2 || dead) return;
-    // falling from high up hurts: jumping off a balcony takes most of your health
-    const died = hud.hurt(Math.round((fall - 3.2) * 13));
+    if (fall < 4.5 || dead) return;
+    // falling from high up hurts a little: jumping off a balcony takes about a fifth of your health
+    const died = hud.hurt(Math.round((fall - 4.5) * 4));
     thud(Math.min(1, fall / 10));
     if (died) {
       dead = true;
@@ -107,8 +107,6 @@ export async function startHall(renderer, audio) {
   };
   addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, { id: 'starkey', name: 'Star Key', icon: '⭐' },
     'A small golden key shaped like a star.');
-  addPickup(makePage(), -2.2, STAIR.landY + 0.03, -57.4, { id: 'page1', name: 'Diary Page', icon: '📜' },
-    '"Day 31. The house moved again in the night. I hid the little star key up where only the brave can reach." ');
 
 
   // Things you can try to use
