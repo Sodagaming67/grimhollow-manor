@@ -166,7 +166,9 @@ export function buildStairs(room) {
     box(0.8, 0.6, 0.8, M.trimDark, col.position.x, 0.3, col.position.z, g);
     box(0.8, 0.35, 0.8, M.trim, col.position.x, S.topY - 0.65, col.position.z, g);
     // door on the balcony leading to the upper floor
-    const d = doubleDoor(2.4, 3.6, { seed: 80 + s, windows: false });
+    // open door into the upper-floor wing
+    const d = doubleDoor(2.4, 3.6, { seed: 80 + s, windows: false, openL: 1.3, openR: 1.2 });
+    d.children.find((c) => c.material === M.darkness).visible = false;
     d.position.set(s * S.sx1, S.topY, (S.zBase + S.zBalc) / 2);
     d.rotation.y = -s * Math.PI / 2;
     g.add(d);
@@ -299,7 +301,7 @@ function buildBackWindows(g, rng) {
       g.add(shard);
     }
     // bright overgrown outside
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(10, 14), new THREE.MeshBasicMaterial({ color: 0xeef2ee }));
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(6, 14), new THREE.MeshBasicMaterial({ color: 0xeef2ee }));
     outside.position.set(win.x, 9, S.zBack - 6);
     g.add(outside);
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x55703e, roughness: 1, flatShading: true });

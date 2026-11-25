@@ -27,11 +27,20 @@
   - Star Key opens the little door under the LEFT stairs
 - **Faster loading**: room build went from ~3.9 s to ~0.8 s; textures download during the title screen
 
+- **Upper-floor maze wings**: both balcony doors are now open, each leading to its own wing
+  - Each wing: 9 x 12 grid of 6 m cells (54 m x 72 m) = 108 cells, made by a maze generator
+  - Long look-alike halls (all the same green), big rooms, small rooms, dead ends, a few loops
+  - Furniture: sheet-covered lumps, toppled chairs, tables, wardrobes, paintings, fake locked doors (press E)
+  - Landmarks: grand piano (right wing), giant broken statue (left wing)
+  - Tested: every cell in both wings can be reached; can't walk into the maze from downstairs
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
 
 ## What to test
+- Go through both balcony doors and explore the mazes (use the flashlight). Do they feel confusing enough?
+- Can you find the piano and the statue?
 - Climb the staircase to both balconies; find the Star Key
 - Use the Star Key on the little door under the left stairs
 - Jump off a balcony (you should lose health)

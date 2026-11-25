@@ -9,8 +9,8 @@ export const L = 60;     // hall length (z from 0 to -60); the grand staircase f
 export const H = 16;     // ceiling height
 export const T = 0.6;    // wall thickness
 const HW = W / 2;
-export const ARCH_W = 4.4, ARCH_HS = 7.5;
-export const SIDE_DEPTH = 7, SIDE_LEN = 8, SIDE_H = 10.5;
+export const ARCH_W = 4.4, ARCH_HS = 7.3;
+export const SIDE_DEPTH = 7, SIDE_LEN = 8, SIDE_H = 9.6; // the maze wings sit on top of the side rooms
 export const sideRooms = [
   { side: -1, z: -13, open: true },  // left, front: door open to the overgrown garden
   { side: 1, z: -13 },
@@ -57,11 +57,13 @@ export function buildRoom(scene) {
   const wallH = H + 3;
   const wallMat = M.wall(1 / 4, 1 / 4); // texture every 4 m (wall UVs are in meters)
   const openings = (side) => sideRooms.filter((s) => s.side === side).map((s) => ({ u: -s.z, w: ARCH_W, hs: ARCH_HS }));
-  const left = archWall(L, wallH, T, openings(-1), wallMat);
+  // doorways from the balconies into the upper-floor wings
+  const balconyDoor = [{ u: 42, w: 2.4, y0: STAIR.topY, hs: STAIR.topY + 3.6, rect: true }];
+  const left = archWall(L, wallH, T, openings(-1), wallMat, balconyDoor);
   left.rotation.y = Math.PI / 2;
   left.position.set(-HW - T, 0, 0);
   room.add(left);
-  const right = archWall(L, wallH, T, openings(1), wallMat);
+  const right = archWall(L, wallH, T, openings(1), wallMat, balconyDoor);
   right.rotation.y = Math.PI / 2;
   right.position.set(HW, 0, 0);
   room.add(right);
@@ -149,7 +151,7 @@ export function buildRoom(scene) {
   patch(flaky, 6, 5, -HW + 0.012, 3.5, -7, Math.PI / 2, 21);
   patch(flaky, 5, 6, HW - 0.012, 6, -27, -Math.PI / 2, 22);
   patch(flaky, 6, 4, HW - 0.012, 4, -10, -Math.PI / 2, 23);
-  patch(flaky, 6, 5, -HW + 0.012, 8, -40, Math.PI / 2, 25);
+  patch(flaky, 6, 5, -HW + 0.012, 8, -36, Math.PI / 2, 25);
   patch(flaky, 4, 4, -5, 4, -0.012, Math.PI, 26);
   patch(lath, 7, 9, -HW + 0.01, 6.5, -5, Math.PI / 2, 11);      // big hole like the photo
   patch(lath, 5, 6, -HW + 0.01, 8, -22, Math.PI / 2, 12);
@@ -176,7 +178,7 @@ export function buildRoom(scene) {
     const side = i % 2 ? 1 : -1;
     const z = -1.5 - (i / 22) * (-STAIR.zBase - 3) - rng() * 1.5;
     const w = 3 + rng() * 4, h = 5 + rng() * 5;
-    const nearArch = sideRooms.some((s) => s.side === side && Math.abs(s.z - z) < ARCH_W / 2 + 1.4 + w / 2);
+    const nearArch = sideRooms.some((s) => s.side === side && Math.abs(s.z - z) < ARCH_W / 2 + 1.4 + w / 2) || Math.abs(z + 42) < w / 2 + 1.6;
     if (nearArch) continue;
     stain(w, h, side * (HW - 0.015), H - 1.2 - h / 2, z, -side * Math.PI / 2, 100 + i);
     stain(w * 1.3, 2.5 + rng() * 2, side * (HW - 0.016), 1.4 + rng(), z + 1, -side * Math.PI / 2, 200 + i, true);
@@ -263,14 +265,14 @@ function buildSideRoom(parent, s, rng) {
     door.rotation.y = -s.side * Math.PI / 2;
     g.add(door);
     // the bright overgrown garden outside
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.MeshBasicMaterial({ color: 0xf4f6ee }));
-    outside.position.set(x1 + s.side * 12, 6, s.z);
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(30, 9.4), new THREE.MeshBasicMaterial({ color: 0xf4f6ee }));
+    outside.position.set(x1 + s.side * 12, 4.7, s.z);
     outside.rotation.y = -s.side * Math.PI / 2;
     g.add(outside);
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x5f7a45, roughness: 1, flatShading: true });
     for (let i = 0; i < 18; i++) {
       const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6 + rng() * 1.2, 1), bushMat);
-      b.position.set(x1 + s.side * (1.5 + rng() * 6), rng() * 3, s.z + (rng() - 0.5) * 9);
+      b.position.set(x1 + s.side * (1.5 + rng() * 6), rng() * 2.5, s.z + (rng() - 0.5) * 9);
       g.add(b);
     }
     // sunlight streaming in through the open door
@@ -619,11 +621,11 @@ export function buildLighting(scene) {
 
   const sunDir = new THREE.Vector3(0.35, 1, 0.25).normalize();
   const sun = new THREE.DirectionalLight(0xfff2de, 4.5);
-  sun.position.copy(sunDir).multiplyScalar(60).add(new THREE.Vector3(0, 0, -L / 2));
+  sun.position.copy(sunDir).multiplyScalar(120).add(new THREE.Vector3(0, 0, -L / 2));
   sun.target.position.set(0, 0, -L / 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 130 });
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -631,13 +633,13 @@ export function buildLighting(scene) {
   // fake bounced light where the sun hits the floor
   for (const h of skyHoles) {
     const lx = h.x - sunDir.x * (H / sunDir.y), lz = h.z - sunDir.z * (H / sunDir.y);
-    const bounce = new THREE.PointLight(0xffeedd, 6 * h.r, 22, 1.6);
+    const bounce = new THREE.PointLight(0xffeedd, 6 * h.r, 13, 1.6);
     bounce.position.set(lx, 2.5, lz);
     scene.add(bounce);
   }
   // soft fill so dark corners aren't pitch black
   for (const z of [-6, -20, -34, -50]) {
-    const fill = new THREE.PointLight(0xc8ccd4, 7, 32, 1.4);
+    const fill = new THREE.PointLight(0xc8ccd4, 7, 14, 1.4);
     fill.position.set(0, 10, z);
     scene.add(fill);
   }

@@ -53,7 +53,8 @@ export function archWall(len, height, thick, openings, mat, windows = []) {
     const l = o.u - o.w / 2, r = o.u + o.w / 2;
     hole.moveTo(l, o.y0);
     hole.lineTo(l, o.hs);
-    hole.absarc(o.u, o.hs, o.w / 2, Math.PI, 0, true);
+    if (o.rect) hole.lineTo(r, o.hs);
+    else hole.absarc(o.u, o.hs, o.w / 2, Math.PI, 0, true);
     hole.lineTo(r, o.y0);
     hole.lineTo(l, o.y0);
     s.holes.push(hole);

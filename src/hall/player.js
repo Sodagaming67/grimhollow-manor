@@ -17,7 +17,9 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
   addEventListener('keydown', (e) => { keys[e.code] = true; });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  const inside = (x, z) => walkable.some((r) => x > r.x0 + RADIUS && x < r.x1 - RADIUS && z > r.z0 + RADIUS && z < r.z1 - RADIUS);
+  // rectangles can be limited to a height range (y0..y1), so the upstairs maze doesn't count downstairs
+  const inside = (x, z) => walkable.some((r) => x > r.x0 + RADIUS && x < r.x1 - RADIUS && z > r.z0 + RADIUS && z < r.z1 - RADIUS
+    && (r.y0 === undefined || (feet >= r.y0 && feet <= r.y1)));
   const ok = (x, z) => inside(x, z) && !level.blocked(x, z, feet);
 
   // Flashlight held in your hand

@@ -11,6 +11,7 @@ import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_L
 import { makePlayer, RADIUS } from './player.js';
 import { makeHud, makeStarKey } from './hud.js';
 import { surfaces, railings, STAIR } from './stairs.js';
+import { buildMazeWing } from './maze.js';
 import './hall.css';
 
 const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks'];
@@ -40,6 +41,7 @@ export async function startHall(renderer, audio) {
   await preloadTextures(TEXTURES);
   makeMaterials();
   buildRoom(scene);
+  const wings = [buildMazeWing(scene, 1, 101), buildMazeWing(scene, -1, 202)];
   const light = buildLighting(scene);
 
   // Where you can walk: the hall, the side rooms, and the archways between them
@@ -48,9 +50,14 @@ export async function startHall(renderer, audio) {
   for (const s of sideRooms) {
     const a = HW + T, b = HW + T + SIDE_DEPTH;
     walkable.push(s.side > 0
-      ? { x0: a, x1: b, z0: s.z - SIDE_LEN / 2, z1: s.z + SIDE_LEN / 2 }
-      : { x0: -b, x1: -a, z0: s.z - SIDE_LEN / 2, z1: s.z + SIDE_LEN / 2 });
-    walkable.push({ x0: s.side > 0 ? HW - 1 : -a - 1, x1: s.side > 0 ? a + 1 : -HW + 1, z0: s.z - ARCH_W / 2, z1: s.z + ARCH_W / 2 });
+      ? { x0: a, x1: b, z0: s.z - SIDE_LEN / 2, z1: s.z + SIDE_LEN / 2, y0: -5, y1: 4 }
+      : { x0: -b, x1: -a, z0: s.z - SIDE_LEN / 2, z1: s.z + SIDE_LEN / 2, y0: -5, y1: 4 });
+    walkable.push({ x0: s.side > 0 ? HW - 1 : -a - 1, x1: s.side > 0 ? a + 1 : -HW + 1, z0: s.z - ARCH_W / 2, z1: s.z + ARCH_W / 2, y0: -5, y1: 4 });
+  }
+  // the upstairs maze wings
+  for (const w of wings) {
+    walkable.push(...w.rects);
+    surfaces.push({ ...w.surface, h: () => STAIR.topY, solid: false });
   }
   // Stairs, landing, balconies: what you stand on and what blocks you
   const inRect = (x, z, r, pad) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
@@ -112,13 +119,12 @@ export async function startHall(renderer, audio) {
   // Things you can try to use
   const things = [
     { x: 0, z: -L, y: STAIR.landY, msg: 'Locked tight. There are four keyholes in the lock.' },
-    { x: 9, z: -42, y: STAIR.topY, msg: 'The door to the upper floor. Jammed shut.' },
-    { x: -9, z: -42, y: STAIR.topY, msg: 'Scratch marks all over this door... from the inside.' },
     { x: 7.25, z: STAIR.zBase, y: 0, msg: 'A little door under the stairs. Something rattles behind it.' },
     { x: -7.25, z: STAIR.zBase, y: 0, msg: 'Locked. A tiny keyhole, shaped like a star.', needs: 'starkey',
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
+  for (const w of wings) things.push(...w.things);
   for (const s of sideRooms) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
@@ -186,7 +192,7 @@ export async function startHall(renderer, audio) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
