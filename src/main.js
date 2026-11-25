@@ -6,7 +6,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -583,11 +583,12 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Animation loop ----------
-const clockT = new THREE.Clock();
+const clockT = new THREE.Timer();
 const lookTarget = new THREE.Vector3(0, 10, -40);
 function animate() {
+  clockT.update();
   const dt = Math.min(clockT.getDelta(), 0.05);
-  const t = clockT.elapsedTime;
+  const t = clockT.getElapsed();
 
   // Slow creep toward the house
   const drift = Math.min(t / 90, 1);
