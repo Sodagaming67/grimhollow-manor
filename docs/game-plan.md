@@ -60,7 +60,8 @@ Backtracking: later tools open locked spots in earlier rooms.
 - Saving at old candles/clocks
 
 ## Endings
-- **Escape:** all 8 keys, out the front door
+- **Escape (built):** beat the Caretaker, the final boss in the Food Hall -> "You Escaped" ending screen.
+  (Replaces the old "8 keys" plan; the user decided beating the boss wins the whole game.)
 - **Secret ending:** find every diary page, learn the secret, free the Caretaker
 
 ## Realistic look

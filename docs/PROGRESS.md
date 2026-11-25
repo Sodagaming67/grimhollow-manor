@@ -89,6 +89,20 @@
     they're saved in the code (food.guns: each has the turning part and the muzzle) for the boss fight later.
   - Tested by script: shop -> 4 laps up -> real door -> food hall -> down the stairs -> stage; ceiling stops you at the
     top; bottom floor walkable; can't fall off balconies or the stair sides; all gun balconies reachable.
+- **FINAL BOSS: The Caretaker** (the dark figure from the intro). Beating him WINS THE GAME.
+  - Sleeps curled up on the food hall stage. Step onto the grand staircase -> he wakes with a roar, boss health bar appears.
+  - A 3 m shadow monster: red eyes, horns, very long arms with bone claws, torn robe, floats, trails dark smoke.
+  - Chases you ANYWHERE: floats straight at you through walls, floors, ceilings. Faster than walking, slower than
+    running. Sometimes fades out and reappears behind you; if you're far away he hurries / teleports behind you.
+  - Claw swipe = 18 damage. Shotgun pellets hurt him (150 health = about 20 point-blank shots); a good hit makes him
+    flinch and can cancel a swipe. At half health he gets furious: faster, swipes quicker, teleports more.
+  - The 6 machine guns track you while he's awake and FIRE whenever you're on the grand staircase (bursts, tracers,
+    about 5-8 damage a second). A short "clack" warning before they start.
+  - You black out -> wake at your last lantern, he goes back to sleep on the stage at full health.
+  - He dies -> dissolves into smoke -> "YOU ESCAPED" ending screen (time played, Keep exploring / Title screen).
+    Saved: he stays dead, and the front door is open.
+  - Tested by script: wakes on the stairs, guns hit you, chase from 83 m away (he was behind you within 4 s),
+    killed in 21 shots, ending screen shows, saved as beaten.
 - **Saving got better**: the game now saves your exact spot (not just the last lantern) every 5 s and when the page
   closes or reloads. Continue puts you right back where you were. Works without lighting any lantern.
   The game always uses port 5190 now (saves are tied to the address). Tested by script.
@@ -101,6 +115,7 @@
 - Find the secret door in the mall (empty shop, ground floor, back wall). Climb the stairway — does it feel endless?
 - Play a bit, reload the page, press Continue: are you back on the same spot?
 - Climb to the top of the stairway, find the real door, explore the food hall. Look at the machine guns.
+- Get the shotgun first! Fight the Caretaker: is it too easy / too hard? Are the guns too strong? Run away across the mansion.
 - Light some lanterns, press C and jump between them; quit, reload the page, press Continue
 - Explore the pool maze, the pool, and the mall (both floors, escalators, shops)
 - Go through both balcony doors and explore the mazes (use the flashlight). Do they feel confusing enough?
@@ -120,5 +135,4 @@
   (free tool) to cut texture memory ~4x; merge more small pieces to cut draw steps
 - Shotgun use (story says it comes in handy later)
 - Who is the dark figure? (the Caretaker?)
-- The final boss in the food hall; the machine guns fire at you during the fight
 - Climbing / vine swinging

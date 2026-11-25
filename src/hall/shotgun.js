@@ -88,13 +88,16 @@ export function makeShotgunUse(scene, camera, audio) {
     }
   }
 
+  // something alive to shoot (the boss): test(ray) -> { d, point } or null, onHit(pellets) after each shot
+  let living = null;
   function fire() {
     if (!equipped || coolLeft() > 0) return false;
+    let hits = 0;
     lastShot = performance.now();
     kick = 1;
     flash.visible = true;
     flash.material.rotation = Math.random() * 6;
-    flashLight.intensity = 60;
+    flashLight.intensity = 30;
     bang();
     if (!targets) collectTargets();
     camera.getWorldPosition(origin);
@@ -104,6 +107,18 @@ export function makeShotgunUse(scene, camera, audio) {
       dir.normalize();
       ray.set(origin, dir);
       const hit = ray.intersectObjects(targets, false)[0];
+      // hit him? (only if no wall is in the way)
+      const b = living && living.test(ray.ray);
+      if (b && b.d < RANGE && (!hit || b.d < hit.distance)) {
+        hits++;
+        const p = puffs[puffNext++ % puffs.length];
+        p.s.position.copy(b.point);
+        p.s.material.color.set(0xc02010);
+        p.s.material.blending = THREE.AdditiveBlending;
+        p.s.visible = true;
+        p.t = 0;
+        continue;
+      }
       if (!hit) continue;
       // a dark hole on the surface
       const m = marks[markNext++ % marks.length];
@@ -116,10 +131,13 @@ export function makeShotgunUse(scene, camera, audio) {
       if (i % 2 === 0) {
         const p = puffs[puffNext++ % puffs.length];
         p.s.position.copy(hit.point).addScaledVector(n, 0.1);
+        p.s.material.color.set(0xc8c0b0);
+        p.s.material.blending = THREE.NormalBlending;
         p.s.visible = true;
         p.t = 0;
       }
     }
+    if (hits && living) living.onHit(hits);
     return true;
   }
 
@@ -130,6 +148,7 @@ export function makeShotgunUse(scene, camera, audio) {
     setEquipped(on) { equipped = on; holder.visible = on; },
     get equipped() { return equipped; },
     refreshTargets() { targets = null; },
+    setLiving(test, onHit) { living = { test, onHit }; },
     update(dt, moving) {
       const cool = coolLeft();
       kick = Math.max(0, kick - dt * 5);

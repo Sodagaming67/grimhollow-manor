@@ -11,6 +11,7 @@ import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_L
 import { makePlayer, RADIUS } from './player.js';
 import { makeShotgunUse } from './shotgun.js';
 import { makeHud, makeStarKey, makeShotgun, SHOTGUN_ICON } from './hud.js';
+import { makeBoss, makeTurrets } from './boss.js';
 import { buildCheckpoints, CHECKPOINTS, loadSave, writeSave, clearSave } from './checkpoints.js';
 import { surfaces, railings, STAIR } from './stairs.js';
 import { buildMaze } from './maze.js';
@@ -115,24 +116,30 @@ export async function startHall(renderer, audio, opts = {}) {
   const hud = makeHud();
   hud.add({ id: 'flashlight', name: 'Flashlight  (F)', icon: '🔦' });
   let dead = false;
+  // anything that hurts you goes through here: falls, the boss, the machine guns
+  const damage = (n) => {
+    if (dead || n <= 0) return;
+    if (hud.hurt(n)) blackOut();
+  };
   const onLand = (fall) => {
     if (fall < 4.5 || dead) return;
     // falling from high up hurts a little: jumping off a balcony takes about a fifth of your health
-    const died = hud.hurt(Math.round((fall - 4.5) * 4));
     thud(Math.min(1, fall / 10));
-    if (died) {
-      dead = true;
-      hud.blackout(true);
-      setTimeout(() => {
-        const cp = CHECKPOINTS.find((c) => c.id === game.last);
-        goTo(cp);
-        hud.heal(100);
-        hud.blackout(false);
-        ui.toast(`You wake up by the lantern in the ${cp.name}, aching all over.`, 4000);
-        dead = false;
-      }, 2500);
-    }
+    damage(Math.round((fall - 4.5) * 4));
   };
+  function blackOut() {
+    dead = true;
+    hud.blackout(true);
+    if (boss.awake) boss.reset();   // he goes back to sleep on the stage, fully healed
+    setTimeout(() => {
+      const cp = CHECKPOINTS.find((c) => c.id === game.last);
+      goTo(cp);
+      hud.heal(100);
+      hud.blackout(false);
+      ui.toast(`You wake up by the lantern in the ${cp.name}, aching all over.`, 4000);
+      dead = false;
+    }, 2500);
+  }
   const player = makePlayer(camera, renderer.domElement, level, walkable, onLand);
 
   // The shotgun: hold it by choosing its slot, click to fire. Shells never run out.
@@ -146,6 +153,13 @@ export async function startHall(renderer, audio, opts = {}) {
     if (e.button === 0 && player.controls.isLocked && !dead) gun.fire();
   });
 
+  // ---------- The final boss and the machine guns ----------
+  const boss = makeBoss(scene, audio, food.stage);
+  const turrets = makeTurrets(scene, food.guns, audio);
+  gun.setLiving((ray) => boss.hitTest(ray), (n) => boss.damage(n));
+  boss.onAngry = () => ui.toast('The Caretaker is furious!', 2500);
+  const chest = new THREE.Vector3();
+
   // Things lying around to pick up
   const pickups = [];
   const addPickup = (mesh, x, y, z, item, msg) => {
@@ -156,6 +170,17 @@ export async function startHall(renderer, audio, opts = {}) {
   const ITEMS = {
     starkey: { id: 'starkey', name: 'Star Key', icon: '⭐' },
     shotgun: { id: 'shotgun', name: 'Old Shotgun', icon: SHOTGUN_ICON },
+  };
+  // beat the boss = you win the whole game
+  boss.onDeath = () => {
+    game.opened.add('boss');
+    winGame();
+    save();
+    ui.toast('The Caretaker crumbles into smoke...', 3000);
+    setTimeout(() => {
+      if (player.controls.isLocked) player.controls.unlock();
+      ui.ending(playTime(), () => player.controls.lock(), () => { save(); location.href = location.pathname; });
+    }, 3000);
   };
   addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, ITEMS.starkey, 'A small golden key shaped like a star.');
   // an old shotgun left behind in an empty store in the mall
@@ -174,7 +199,7 @@ export async function startHall(renderer, audio, opts = {}) {
     { x: 7.25, z: STAIR.zBase, y: 0, msg: 'A little door under the stairs. Something rattles behind it.' },
     { id: 'closet', x: -7.25, z: STAIR.zBase, y: 0, msg: 'Locked. A tiny keyhole, shaped like a star.', needs: 'starkey',
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
-    { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
+    { id: 'front', x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
   for (const w of [...wings, poolMaze, mall, stair, food]) things.push(...w.things);
   // the doors painted on the stairway walls are on every lap: use the copy closest to you
@@ -187,7 +212,10 @@ export async function startHall(renderer, audio, opts = {}) {
   // ---------- Checkpoints and saving ----------
   for (const cp of [stair.checkpoint, food.checkpoint]) if (!CHECKPOINTS.some((c) => c.id === cp.id)) CHECKPOINTS.push(cp);
   const checkpoints = buildCheckpoints(scene);
-  const game = { reached: new Set(), last: 'hall', picked: new Set(), opened: new Set() };
+  const game = { reached: new Set(), last: 'hall', picked: new Set(), opened: new Set(), time: 0 };
+  // after you win, the front door stands open
+  const winGame = () => { const d = things.find((t) => t.id === 'front'); d.msg = 'The front door stands wide open. You\'re free... but the house still has secrets.'; };
+  const playTime = () => { const m = Math.round(game.time / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
   // Saves keep your exact spot too, so reloading the page (or a game update) puts you right back where you were.
   let started = false;
   const save = () => {
@@ -195,7 +223,7 @@ export async function startHall(renderer, audio, opts = {}) {
     const p = camera.position;
     writeSave({
       reached: [...game.reached], last: game.last, health: hud.health,
-      items: hud.ids(), picked: [...game.picked], opened: [...game.opened],
+      items: hud.ids(), picked: [...game.picked], opened: [...game.opened], time: Math.round(game.time),
       pos: { x: p.x, z: p.z, feet: player.feet, yaw: camera.rotation.y, pitch: camera.rotation.x },
     });
   };
@@ -220,7 +248,10 @@ export async function startHall(renderer, audio, opts = {}) {
       if (p) { scene.remove(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
     }
     for (const id of saved.items || []) if (ITEMS[id]) hud.add(ITEMS[id]);
-    for (const id of saved.opened || []) { const t = things.find((th) => th.id === id); if (t) openThing(t); }
+    for (const id of saved.opened || []) { const t = things.find((th) => th.id === id); if (t) openThing(t); else game.opened.add(id); }
+    // already beat the boss? he stays gone (and his key is still there if you didn't pick it up)
+    if (game.opened.has('boss')) { boss.remove(); winGame(); }
+    game.time = saved.time || 0;
     hud.setHealth(saved.health ?? 100);
     const pos = saved.pos;
     // back to your exact spot, if it's still a place you can stand (the map may have changed in an update)
@@ -269,8 +300,9 @@ export async function startHall(renderer, audio, opts = {}) {
   composer.addPass(ao);
   // keep bullet marks and dust out of the corner-shading effect (it smears thin things into streaks)
   const aoRender = ao.render.bind(ao);
+  const aoSkip = [...gun.effects, ...turrets.effects, ...boss.effects];
   ao.render = (...args) => {
-    const shown = gun.effects.filter((o) => o.visible);
+    const shown = aoSkip.filter((o) => o.visible);
     for (const o of shown) o.visible = false;
     aoRender(...args);
     for (const o of shown) o.visible = true;
@@ -330,7 +362,7 @@ export async function startHall(renderer, audio, opts = {}) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer, stair, food, scene, save };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer, stair, food, scene, save, boss, turrets, damage };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
@@ -393,6 +425,20 @@ export async function startHall(renderer, audio, opts = {}) {
     light.follow(camera.position);
     mall.update(timer.getElapsed());
     food.update(timer.getElapsed());
+    // ----- the boss fight (paused while you're in a menu) -----
+    if (player.controls.isLocked && !dead) {
+      game.time += dt;
+      const px = camera.position.x, pz = camera.position.z, pf = player.feet;
+      if (boss.state === 'sleep' && food.inArena(px, pz, pf)) {
+        boss.wake();
+        ui.toast(hud.has('shotgun') ? "The dark figure from the stairs... it's THE CARETAKER! Shoot him!"
+          : "The dark figure from the stairs... it's THE CARETAKER! You have no weapon. RUN! (the old shotgun is somewhere in the mall)", 6000);
+      }
+      boss.yaw = camera.rotation.y;
+      boss.update(dt, camera.position, pf, damage);
+      chest.set(px, pf + 1.3, pz);
+      turrets.update(dt, boss.awake, food.onStairs(px, pz, pf), chest, damage);
+    }
     // pastel haze inside the Endless Stairway hides where it ends (if it ends)
     {
       const inside = stair.inside(camera.position.x, camera.position.z);
@@ -471,6 +517,14 @@ function makeUI() {
       <div id="hall-cp-list"></div>
       <button id="hall-cp-close">Back</button>
     </div>
+    <div id="hall-end" class="hidden">
+      <h2>You Escaped</h2>
+      <p>The Caretaker is gone.</p>
+      <p>Far away, the front door of Grimhollow Manor creaks open.</p>
+      <p class="time"></p>
+      <p class="thanks">Thanks for playing!</p>
+      <div class="end-buttons"><button id="hall-end-keep">Keep exploring</button><button id="hall-end-title">Title screen</button></div>
+    </div>
     <div id="hall-dot"></div>
     <div id="hall-prompt"></div>
     <div id="hall-toast"></div>`;
@@ -503,7 +557,15 @@ function makeUI() {
       $('hall-intro').classList.remove('hidden');
       $('hall-start').onclick = () => { $('hall-intro').classList.add('hidden'); onStart(); };
     },
+    ending(time, onKeep, onTitle) {
+      $('hall-pause').classList.add('hidden');
+      el.querySelector('#hall-end .time').textContent = `Time played: ${time}`;
+      $('hall-end').classList.remove('hidden');
+      $('hall-end-keep').onclick = () => { $('hall-end').classList.add('hidden'); onKeep(); };
+      $('hall-end-title').onclick = onTitle;
+    },
     paused(on, onResume) {
+      if (!$('hall-end').classList.contains('hidden')) return;
       if (!$('hall-intro').classList.contains('hidden')) return;
       if (!$('hall-cp').classList.contains('hidden')) return;
       $('hall-pause').classList.toggle('hidden', !on);

@@ -345,6 +345,10 @@ export function buildFoodHall(scene, door) {
   return {
     rects, surfaces, things, update, guns,
     stage: { x: STAGE.x, z: STAGE.z, y: FL + 0.6 },
+    // you're on the grand staircase (where the machine guns fire)
+    onStairs: (x, z, feet) => x >= SX0 - 0.3 && x <= SX1 + 0.3 && Math.abs(z - Zc) <= STAIR_W && feet < FY - 0.1 && feet > FL - 0.5,
+    // you've come down into the boss's part of the hall (the stairs or the food court floor)
+    inArena: (x, z, feet) => x > X0 && x < X1 && z > Zs && z < Zn && feet < FY - 0.1 && feet > FL - 1,
     checkpoint: { id: 'food', name: 'Food Hall', x: X0 + 1.2, z: Zc + 3.5, y: FY, spawn: [X0 + 2.5, Zc + 1.2] },
     area: { x0: X0, x1: X1, z0: Zs, z1: Zn, y0: FL, y1: RF },
   };

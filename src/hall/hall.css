@@ -71,3 +71,23 @@
   text-shadow: 0 1px 4px #000; background: rgba(10, 9, 8, 0.5); padding: 6px 12px; border: 1px solid rgba(232, 225, 210, 0.3);
 }
 #hud-ammo b { font-size: 1.5rem; vertical-align: middle; color: #e8c879; }
+
+/* ---------- Boss health bar ---------- */
+#boss-bar { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); z-index: 4;
+  pointer-events: none; font-family: 'Cinzel', Georgia, serif; color: #e8c8c0; text-align: center; text-shadow: 0 1px 6px #000; }
+#boss-bar.hidden { display: none; }
+#boss-bar .name { letter-spacing: 0.4em; font-size: 0.95rem; margin-bottom: 6px; }
+#boss-bar .track { height: 12px; border: 1px solid rgba(232, 200, 192, 0.5); background: rgba(0, 0, 0, 0.55); }
+#boss-bar .fill { height: 100%; width: 100%; background: linear-gradient(#a8141a, #4a0508); transition: width 0.25s; }
+
+/* ---------- The ending ---------- */
+#hall-end {
+  position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 16px; background: rgba(0, 0, 0, 0.88); pointer-events: auto; animation: hall-fade-in 2.5s;
+}
+#hall-end h2 { font-family: 'Cinzel Decorative', 'Cinzel', serif; font-size: clamp(2rem, 7vw, 3.6rem); letter-spacing: 0.15em; color: #d8b56a; margin: 0 0 1.2rem; }
+#hall-end p { font-size: clamp(1rem, 2.4vw, 1.35rem); line-height: 1.9; margin: 0; }
+#hall-end .time { margin-top: 1.2rem; color: #b7ae9c; }
+#hall-end .thanks { margin-top: 0.6rem; color: #c9a77a; font-style: italic; }
+#hall-end .end-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+@keyframes hall-fade-in { from { opacity: 0; } }

@@ -1,8 +1,8 @@
 # Grimhollow Manor — Project Rules for Claude
 
 ## The game
-3D first-person adventure in a GIANT, confusing, abandoned mansion. The player is locked inside
-and must find 8 Gate Keys to escape. Should take hours to beat. Should look as realistic as a browser allows.
+3D first-person adventure in a GIANT, confusing, abandoned mansion. The player is locked inside.
+**Beating the final boss (the Caretaker, in the Food Hall) wins the game** (user's decision). Should take hours to beat. Should look as realistic as a browser allows.
 Full design notes: `docs/game-plan.md`.
 
 ## Tech
