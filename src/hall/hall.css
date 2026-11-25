@@ -54,3 +54,13 @@
 
 #hud-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(150, 0, 0, 0.85) 100%); }
 #hud-dead { position: absolute; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; letter-spacing: 0.2em; z-index: 20; }
+
+/* ---------- Checkpoint menu ---------- */
+#hall-cp {
+  position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 16px; background: rgba(0, 0, 0, 0.85); pointer-events: auto;
+}
+#hall-cp h2 { letter-spacing: 0.4em; font-weight: 400; }
+#hall-cp .sub { color: #a59c8b; margin: 0.5rem 0 1rem; font-style: italic; }
+#hall-cp-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 60vh; overflow-y: auto; }
+#hall-cp-list button { margin-top: 0; min-width: min(320px, 80vw); }

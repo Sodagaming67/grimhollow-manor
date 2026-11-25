@@ -82,9 +82,9 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
   }
 
   // put the player somewhere (used when you respawn)
-  function teleport(x, z) {
+  function teleport(x, z, feetHint = 0) {
     camera.position.x = x; camera.position.z = z;
-    feet = level.groundAt(x, z, 0);
+    feet = level.groundAt(x, z, feetHint + 0.3);
     camera.position.y = feet + EYE;
     vel.set(0, 0, 0); vy = 0; grounded = true;
   }

@@ -10,6 +10,7 @@ import { makeMaterials } from './architecture.js';
 import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_LEN, sideRooms } from './room.js';
 import { makePlayer, RADIUS } from './player.js';
 import { makeHud, makeStarKey } from './hud.js';
+import { buildCheckpoints, CHECKPOINTS, loadSave, writeSave, clearSave } from './checkpoints.js';
 import { surfaces, railings, STAIR } from './stairs.js';
 import { buildMaze } from './maze.js';
 import { buildPool } from './pool.js';
@@ -21,7 +22,7 @@ const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plas
 // Called from the title screen so the textures download while you're still on the menu
 export function preload() { return preloadTextures(TEXTURES); }
 
-export async function startHall(renderer, audio) {
+export async function startHall(renderer, audio, opts = {}) {
   const ui = makeUI();
   ui.loading(true);
 
@@ -111,11 +112,11 @@ export async function startHall(renderer, audio) {
       dead = true;
       hud.blackout(true);
       setTimeout(() => {
-        player.teleport(0, -3);
-        camera.rotation.set(0, 0, 0);
+        const cp = CHECKPOINTS.find((c) => c.id === game.last);
+        goTo(cp);
         hud.heal(100);
         hud.blackout(false);
-        ui.toast('You wake up back by the front door, aching all over.', 4000);
+        ui.toast(`You wake up by the lantern in the ${cp.name}, aching all over.`, 4000);
         dead = false;
       }, 2500);
     }
@@ -129,15 +130,15 @@ export async function startHall(renderer, audio) {
     scene.add(mesh);
     pickups.push({ mesh, x, y, z, item, msg });
   };
-  addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, { id: 'starkey', name: 'Star Key', icon: '⭐' },
-    'A small golden key shaped like a star.');
+  const ITEMS = { starkey: { id: 'starkey', name: 'Star Key', icon: '⭐' } };
+  addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, ITEMS.starkey, 'A small golden key shaped like a star.');
 
 
   // Things you can try to use
   const things = [
     { x: 0, z: -L, y: STAIR.landY, msg: 'Locked tight. There are four keyholes in the lock.' },
     { x: 7.25, z: STAIR.zBase, y: 0, msg: 'A little door under the stairs. Something rattles behind it.' },
-    { x: -7.25, z: STAIR.zBase, y: 0, msg: 'Locked. A tiny keyhole, shaped like a star.', needs: 'starkey',
+    { id: 'closet', x: -7.25, z: STAIR.zBase, y: 0, msg: 'Locked. A tiny keyhole, shaped like a star.', needs: 'starkey',
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
@@ -146,6 +147,61 @@ export async function startHall(renderer, audio) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
   }
+
+  // ---------- Checkpoints and saving ----------
+  const checkpoints = buildCheckpoints(scene);
+  const game = { reached: new Set(), last: 'hall', picked: new Set(), opened: new Set() };
+  const save = () => writeSave({
+    reached: [...game.reached], last: game.last, health: hud.health,
+    items: hud.ids(), picked: [...game.picked], opened: [...game.opened],
+  });
+  const goTo = (cp) => {
+    player.teleport(cp.x + 1.2, cp.z + 0.6, cp.y);
+    camera.rotation.set(0, 0, 0);
+  };
+  const openThing = (t) => {
+    t.msg = 'An empty closet. The message is still scratched on the wall.';
+    t.needs = null;
+    game.opened.add(t.id);
+  };
+  const saved = opts.continue ? loadSave() : null;
+  if (!opts.continue) clearSave();
+  if (saved) {
+    for (const id of saved.reached || []) { game.reached.add(id); checkpoints.light(id); }
+    game.last = saved.last || 'hall';
+    for (const id of saved.picked || []) {
+      game.picked.add(id);
+      const p = pickups.find((pk) => pk.item.id === id);
+      if (p) { scene.remove(p.mesh); pickups.splice(pickups.indexOf(p), 1); }
+    }
+    for (const id of saved.items || []) if (ITEMS[id]) hud.add(ITEMS[id]);
+    for (const id of saved.opened || []) { const t = things.find((th) => th.id === id); if (t) openThing(t); }
+    hud.setHealth(saved.health ?? 100);
+    goTo(CHECKPOINTS.find((c) => c.id === game.last) || CHECKPOINTS[0]);
+  }
+  setInterval(() => { if (game.reached.size) save(); }, 20000); // keep health and items saved as you go
+  function chime() {
+    if (!audio) return;
+    const c = audio.ctx, now = c.currentTime;
+    for (const [f, d] of [[660, 0], [990, 0.12]]) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, now + d); g.gain.linearRampToValueAtTime(0.12, now + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + d + 1.2);
+      o.connect(g).connect(c.destination); o.start(now + d); o.stop(now + d + 1.3);
+    }
+  }
+  // C opens the checkpoint menu: jump back to any lantern you've lit
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyC' || dead || ui.introOpen()) return;
+    const list = CHECKPOINTS.filter((c) => game.reached.has(c.id));
+    if (!list.length) { ui.toast('No checkpoints yet. Find a lantern!'); return; }
+    if (player.controls.isLocked) player.controls.unlock();
+    ui.checkpoints(list, game.last, (cp) => {
+      goTo(cp);
+      ui.toast(`Back at the ${cp.name}.`);
+      player.controls.lock();
+    });
+  });
 
   // ---------- Look effects ----------
   const composer = new EffectComposer(renderer);
@@ -209,13 +265,13 @@ export async function startHall(renderer, audio) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
   composer.render();
   ui.loading(false);
-  if (!cam) ui.intro(() => player.controls.lock());
+  if (!cam) ui.intro(() => player.controls.lock(), saved ? CHECKPOINTS.find((c) => c.id === game.last).name : null);
   player.controls.addEventListener('lock', () => ui.paused(false));
   player.controls.addEventListener('unlock', () => ui.paused(true, () => player.controls.lock()));
 
@@ -230,11 +286,13 @@ export async function startHall(renderer, audio) {
       if (!hud.add(p.item)) { ui.toast('Your hands are full.'); return; }
       scene.remove(p.mesh);
       pickups.splice(pickups.indexOf(p), 1);
+      game.picked.add(p.item.id);
       ui.toast(p.msg, 6000);
+      if (game.reached.size) save();
     } else if (near.needs && hud.has(near.needs)) {
       ui.toast(near.opened, 6000);
-      near.msg = 'An empty closet. The message is still scratched on the wall.';
-      near.needs = null;
+      openThing(near);
+      if (game.reached.size) save();
     } else ui.toast(near.msg, 4000);
   });
   renderer.setAnimationLoop(() => {
@@ -243,6 +301,16 @@ export async function startHall(renderer, audio) {
     player.update(dt);
     light.follow(camera.position);
     mall.update(timer.getElapsed());
+    checkpoints.update(timer.getElapsed());
+    const cp = player.controls.isLocked && checkpoints.check(camera.position, player.feet);
+    if (cp) {
+      checkpoints.light(cp.id);
+      game.reached.add(cp.id);
+      game.last = cp.id;
+      save();
+      chime();
+      ui.toast(`Checkpoint: ${cp.name}. Game saved.`, 3000);
+    }
     light.beamMat.uniforms.uTime.value = timer.getElapsed();
     light.dust.rotation.y = Math.sin(timer.getElapsed() * 0.05) * 0.01;
     light.dust.position.y = Math.sin(timer.getElapsed() * 0.2) * 0.1;
@@ -282,8 +350,14 @@ function makeUI() {
     </div>
     <div id="hall-pause" class="hidden">
       <h2>Paused</h2>
-      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>G &nbsp;graphics high / fast</p>
+      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>C &nbsp;checkpoints<br>G &nbsp;graphics high / fast</p>
       <button id="hall-resume">Click to continue</button>
+    </div>
+    <div id="hall-cp" class="hidden">
+      <h2>Checkpoints</h2>
+      <p class="sub">Jump back to a lantern you have lit</p>
+      <div id="hall-cp-list"></div>
+      <button id="hall-cp-close">Back</button>
     </div>
     <div id="hall-dot"></div>
     <div id="hall-prompt"></div>
@@ -293,12 +367,33 @@ function makeUI() {
   let toastTimer;
   return {
     loading(on) { $('hall-loading').classList.toggle('hidden', !on); },
-    intro(onStart) {
+    introOpen: () => !$('hall-intro').classList.contains('hidden'),
+    checkpoints(list, current, onPick) {
+      const box = $('hall-cp-list');
+      box.innerHTML = '';
+      for (const cp of list) {
+        const b = document.createElement('button');
+        b.textContent = cp.name + (cp.id === current ? '  (last)' : '');
+        b.onclick = () => { $('hall-cp').classList.add('hidden'); onPick(cp); };
+        box.appendChild(b);
+      }
+      $('hall-pause').classList.add('hidden');
+      $('hall-cp').classList.remove('hidden');
+      $('hall-cp-close').onclick = () => { $('hall-cp').classList.add('hidden'); $('hall-pause').classList.remove('hidden'); };
+    },
+    intro(onStart, continueAt) {
+      if (continueAt) {
+        const ps = $('hall-intro').querySelectorAll('p');
+        ps[0].textContent = 'Welcome back.';
+        ps[1].textContent = `You wake by the lantern in the ${continueAt}.`;
+        ps[2].textContent = 'The house is still waiting.';
+      }
       $('hall-intro').classList.remove('hidden');
       $('hall-start').onclick = () => { $('hall-intro').classList.add('hidden'); onStart(); };
     },
     paused(on, onResume) {
       if (!$('hall-intro').classList.contains('hidden')) return;
+      if (!$('hall-cp').classList.contains('hidden')) return;
       $('hall-pause').classList.toggle('hidden', !on);
       if (onResume) $('hall-resume').onclick = onResume;
     },

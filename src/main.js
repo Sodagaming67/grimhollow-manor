@@ -562,14 +562,23 @@ function showPopup(text) {
   popup.classList.remove('hidden');
 }
 let titleRunning = true;
-function startGame() {
+function startGame(continueGame = false) {
   if (!titleRunning) return;
   titleRunning = false;
   document.getElementById('title-screen').remove();
   flashEl.remove();
-  import('./hall/index.js').then((m) => m.startHall(renderer, audio));
+  import('./hall/index.js').then((m) => m.startHall(renderer, audio, { continue: continueGame }));
 }
-document.getElementById('btn-new').onclick = startGame;
+// Is there a saved game? (saved when you light a checkpoint lantern)
+let hasSave = false;
+try { hasSave = !!localStorage.getItem('grimhollow-save-v1'); } catch { /* storage blocked */ }
+const btnContinue = document.getElementById('btn-continue');
+btnContinue.disabled = !hasSave;
+btnContinue.onclick = () => startGame(true);
+document.getElementById('btn-new').onclick = () => {
+  if (hasSave && !confirm('Start a new game? Your saved game will be erased.')) return;
+  startGame(false);
+};
 document.getElementById('btn-credits').onclick = () =>
   showPopup('Grimhollow Manor\n\nMade by Sodagaming67\nBuilt with Three.js\nFonts: Cinzel by Natanael Gama');
 document.getElementById('popup-close').onclick = () => popup.classList.add('hidden');
@@ -655,6 +664,6 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
-if (new URLSearchParams(location.search).has('play')) startGame();
+if (new URLSearchParams(location.search).has('play')) startGame(new URLSearchParams(location.search).has('continue'));
 // Start downloading the game while the title screen is showing
 else setTimeout(() => import('./hall/index.js').then((m) => m.preload()), 800);

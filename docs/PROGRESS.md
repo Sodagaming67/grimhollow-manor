@@ -48,11 +48,22 @@
   - One sign still flickers
 - Tested by script: everything is reachable (all wings, pool, bleachers, mall, escalators, upstairs shops)
 
+- **Checkpoints and saving**: 9 old lanterns (Grand Hall, stair landing, both wing entrances,
+  both wing far ends, pool hall, mall entrance, mall upper floor)
+  - Walk up to one: it lights, chimes, and the game saves (checkpoints, last checkpoint, health, items,
+    picked-up items, opened doors). Also autosaves health/items every 20 s once you have a checkpoint.
+  - Black out -> wake at your last lantern
+  - Press **C**: menu of lanterns you've lit -> click one to jump there
+  - Title screen **Continue** works; **New Game** asks before erasing a save
+  - Tested by script: all lantern spots safe; save -> Continue restores position, health, items, lanterns
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
 
 ## What to test
+- Light some lanterns, press C and jump between them; quit, reload the page, press Continue
+- Explore the pool maze, the pool, and the mall (both floors, escalators, shops)
 - Go through both balcony doors and explore the mazes (use the flashlight). Do they feel confusing enough?
 - Can you find the piano and the statue?
 - Climb the staircase to both balconies; find the Star Key

@@ -57,6 +57,8 @@ export function makeHud() {
   showSlots();
   return {
     get health() { return health; },
+    setHealth(n) { health = Math.max(1, Math.min(100, n)); showHealth(); },
+    ids: () => items.filter(Boolean).map((it) => it.id),
     hurt(n) {
       health = Math.max(0, health - n);
       showHealth();
