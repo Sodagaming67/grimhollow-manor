@@ -9,7 +9,7 @@ import { preloadTextures } from './util.js';
 import { makeMaterials } from './architecture.js';
 import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_LEN, sideRooms } from './room.js';
 import { makePlayer, RADIUS } from './player.js';
-import { makeHud, makeStarKey } from './hud.js';
+import { makeHud, makeStarKey, makeShotgun, SHOTGUN_ICON } from './hud.js';
 import { buildCheckpoints, CHECKPOINTS, loadSave, writeSave, clearSave } from './checkpoints.js';
 import { surfaces, railings, STAIR } from './stairs.js';
 import { buildMaze } from './maze.js';
@@ -130,8 +130,19 @@ export async function startHall(renderer, audio, opts = {}) {
     scene.add(mesh);
     pickups.push({ mesh, x, y, z, item, msg });
   };
-  const ITEMS = { starkey: { id: 'starkey', name: 'Star Key', icon: '⭐' } };
+  const ITEMS = {
+    starkey: { id: 'starkey', name: 'Star Key', icon: '⭐' },
+    shotgun: { id: 'shotgun', name: 'Old Shotgun', icon: SHOTGUN_ICON },
+  };
   addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, ITEMS.starkey, 'A small golden key shaped like a star.');
+  // an old shotgun left behind in an empty store in the mall
+  {
+    const s = mall.shops.find((sh) => sh.type === 'vacant' && sh.state !== 'closed') || mall.shops.find((sh) => sh.state !== 'closed');
+    const gun = makeShotgun();
+    gun.rotation.y = 0.6;
+    addPickup(gun, s.x0 + 7, s.y + 0.06, s.front + s.dir * 7, ITEMS.shotgun,
+      `An old shotgun, left behind in ${s.name === 'FOR LEASE' ? 'an empty shop' : s.name}. It might come in handy later...`);
+  }
 
 
   // Things you can try to use
@@ -265,13 +276,36 @@ export async function startHall(renderer, audio, opts = {}) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
   composer.render();
   ui.loading(false);
-  if (!cam) ui.intro(() => player.controls.lock(), saved ? CHECKPOINTS.find((c) => c.id === game.last).name : null);
+  // The dark figure at the top of the stairs (only on a new game). It walks into the wall and fades away.
+  let figure = null;
+  if (!saved) {
+    figure = new THREE.Group();
+    const shadow = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, transparent: true });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.7, 4, 10), shadow);
+    body.position.y = 1.2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), shadow);
+    head.position.y = 2.42;
+    const coat = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 10, 1, true), shadow);
+    coat.position.y = 0.8;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true });
+    figure.add(body, head, coat);
+    for (const x of [-0.08, 0.08]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), eyeMat);
+      eye.position.set(x, 2.45, 0.19);
+      figure.add(eye);
+    }
+    figure.position.set(-2.8, STAIR.landY, -56);
+    figure.scale.setScalar(1.35);
+    figure.userData = { mats: [shadow, eyeMat], t: -1 };
+    scene.add(figure);
+  }
+  if (!cam) ui.intro(() => { player.controls.lock(); if (figure) figure.userData.t = 0; }, saved ? CHECKPOINTS.find((c) => c.id === game.last).name : null);
   player.controls.addEventListener('lock', () => ui.paused(false));
   player.controls.addEventListener('unlock', () => ui.paused(true, () => player.controls.lock()));
 
@@ -301,6 +335,18 @@ export async function startHall(renderer, audio, opts = {}) {
     player.update(dt);
     light.follow(camera.position);
     mall.update(timer.getElapsed());
+    if (figure && figure.userData.t >= 0) {
+      // stands still for a moment, turns, then drifts into the back wall and fades out
+      const f = figure.userData;
+      f.t += dt;
+      if (f.t > 2) figure.rotation.y = Math.min(Math.PI, (f.t - 2) * 3);
+      if (f.t > 2.6) {
+        figure.position.z = -56 - (f.t - 2.6) * 1.9;
+        const fade = Math.max(0, 1 - (f.t - 2.6) / 2.2);
+        for (const m of f.mats) m.opacity = fade;
+        if (fade <= 0) { scene.remove(figure); figure = null; }
+      }
+    }
     checkpoints.update(timer.getElapsed());
     const cp = player.controls.isLocked && checkpoints.check(camera.position, player.feet);
     if (cp) {
@@ -343,9 +389,9 @@ function makeUI() {
   el.innerHTML = `
     <div id="hall-loading">Entering the manor...</div>
     <div id="hall-intro" class="hidden">
-      <p>You waited out the storm in the great hall... and fell asleep.</p>
-      <p>When you woke, the front door was locked.</p>
-      <p>From the outside.</p>
+      <p>You wake up to see a dark figure standing at the top of the stairs.</p>
+      <p>But before you can talk to them...</p>
+      <p>...they phase through the wall.</p>
       <button id="hall-start">Click to begin</button>
     </div>
     <div id="hall-pause" class="hidden">

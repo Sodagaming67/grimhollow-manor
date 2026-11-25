@@ -338,5 +338,5 @@ export function buildMall(scene) {
     ...ESC.map((e) => ({ x0: Math.min(e.xb, e.xt) - 0.5, x1: Math.max(e.xb, e.xt) + 0.5, z0: ESC_Z0, z1: ESC_Z1, y0: K.F1 - 2, y1: K.F2 + 3 })),
     ...shopInfo.rects,
   ];
-  return { surfaces, railings, rects, things: shopInfo.things, update: shopInfo.update };
+  return { surfaces, railings, rects, things: shopInfo.things, update: shopInfo.update, shops };
 }

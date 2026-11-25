@@ -35,7 +35,7 @@ export function makeHud() {
   const showSlots = () => {
     slotEls.forEach((s, i) => {
       s.classList.toggle('selected', i === selected);
-      s.querySelector('.icon').textContent = items[i] ? items[i].icon : '';
+      s.querySelector('.icon').innerHTML = items[i] ? items[i].icon : '';
       s.title = items[i] ? items[i].name : '';
     });
     const name = $('#hud-itemname');
@@ -112,6 +112,41 @@ export function makeStarKey() {
   const glow = new THREE.PointLight(0xffcf70, 1.5, 3, 2);
   glow.position.y = 0.2;
   g.add(glow);
+  return g;
+}
+
+// little picture of the shotgun for the inventory slot
+export const SHOTGUN_ICON = `<svg viewBox="0 0 64 24" width="44" height="17" style="display:block">
+  <rect x="2" y="7" width="38" height="3" fill="#8f9396"/><rect x="2" y="10.5" width="38" height="3" fill="#7a7e81"/>
+  <rect x="36" y="6" width="8" height="9" fill="#55585a"/><path d="M42 7 L62 9 L62 20 L52 21 L44 15 Z" fill="#6e4a2c"/>
+  <rect x="18" y="14" width="12" height="3" rx="1.5" fill="#6e4a2c"/></svg>`;
+
+// a double-barreled shotgun lying on the floor
+export function makeShotgun() {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5a5e62, metalness: 0.9, roughness: 0.35 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5e3e24, roughness: 0.7 });
+  for (const z of [-0.022, 0.022]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 10), steel);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(-0.2, 0.04, z);
+    g.add(barrel);
+  }
+  const action = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.07), steel);
+  action.position.set(0.22, 0.04, 0);
+  g.add(action);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.05), wood);
+  stock.position.set(0.48, 0.02, 0);
+  stock.rotation.z = -0.12;
+  g.add(stock);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.06), wood);
+  grip.position.set(-0.05, 0.0, 0);
+  g.add(grip);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  // a faint glint so you can spot it in the dark shop
+  const glint = new THREE.PointLight(0xdfe6ff, 0.8, 2.5, 2);
+  glint.position.y = 0.3;
+  g.add(glint);
   return g;
 }
 

@@ -57,6 +57,12 @@
   - Title screen **Continue** works; **New Game** asks before erasing a save
   - Tested by script: all lantern spots safe; save -> Continue restores position, health, items, lanterns
 
+- **New intro**: "You wake up to see a dark figure standing at the top of the stairs. But before you
+  can talk to them... they phase through the wall." Then you actually see the figure (red eyes) on the
+  landing; it turns, drifts into the back wall, and fades (new games only).
+- **Old Shotgun** pickup in an empty mall shop (ground floor, north side, around x = 7). Only an item
+  for now — it "will come in handy later" (no shooting yet). Saved like other items.
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
@@ -77,4 +83,6 @@
 - Does it look like the photo? What should change?
 
 ## Next ideas
+- Shotgun use (story says it comes in handy later)
+- Who is the dark figure? (the Caretaker?)
 - Climbing / vine swinging
