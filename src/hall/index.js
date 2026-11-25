@@ -17,6 +17,7 @@ import { buildMaze } from './maze.js';
 import { buildPool } from './pool.js';
 import { buildMall } from './mall.js';
 import { buildStairway } from './stairway.js';
+import { buildFoodHall } from './foodhall.js';
 import './hall.css';
 
 const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks',
@@ -59,6 +60,7 @@ export async function startHall(renderer, audio, opts = {}) {
   const pool = buildPool(scene);
   const mall = buildMall(scene);
   const stair = buildStairway(scene, mall.secretDoor);
+  const food = buildFoodHall(scene, stair.foodDoor);   // through the real door at the top of the stairway
   const light = buildLighting(scene);
 
   // Where you can walk: the hall, the side rooms, and the archways between them
@@ -82,8 +84,8 @@ export async function startHall(renderer, audio, opts = {}) {
   walkable.push(...mall.rects);
   surfaces.push(...mall.surfaces);
   railings.push(...mall.railings);
-  walkable.push(...stair.rects);
-  surfaces.push(...stair.surfaces);
+  walkable.push(...stair.rects, ...food.rects);
+  surfaces.push(...stair.surfaces, ...food.surfaces);
   // Stairs, landing, balconies: what you stand on and what blocks you
   const inRect = (x, z, r, pad) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
   const level = {
@@ -98,6 +100,8 @@ export async function startHall(renderer, audio, opts = {}) {
       return best === -Infinity ? feet : best;
     },
     blocked(x, z, feet) {
+      // the top of the stairway: the last stairs run into the ceiling
+      if (stair.inShaft(x, z) && (stair.bodyHit(x, z, feet) || level.groundAt(x, z, feet) > stair.ceil - 1.8)) return true;
       for (const s of surfaces) if (s.solid && inRect(x, z, s, RADIUS) && s.h(x, z, feet) > feet + 0.65) return true;
       for (const r of railings) {
         if (!inRect(x, z, r, RADIUS)) continue;
@@ -172,16 +176,16 @@ export async function startHall(renderer, audio, opts = {}) {
       opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
-  for (const w of [...wings, poolMaze, mall, stair]) things.push(...w.things);
+  for (const w of [...wings, poolMaze, mall, stair, food]) things.push(...w.things);
   // the doors painted on the stairway walls are on every lap: use the copy closest to you
-  for (const d of stair.doorSpots) things.push({ x: d.x, z: d.z, msg: d.msg, get y() { return stair.nearH(d.base, player.feet); } });
+  for (const d of stair.doorSpots) things.push({ x: d.x, z: d.z, msg: d.msg, get y() { return stair.nearDoorH(d, player.feet); } });
   for (const s of sideRooms) {
     const x = s.side * (HW + T + SIDE_DEPTH);
     things.push({ x, z: s.z, msg: s.open ? 'Thorny vines as thick as your arm block the way out.' : 'It won\'t budge. Something heavy is leaning on the other side.' });
   }
 
   // ---------- Checkpoints and saving ----------
-  if (!CHECKPOINTS.some((c) => c.id === 'stairs')) CHECKPOINTS.push(stair.checkpoint);
+  for (const cp of [stair.checkpoint, food.checkpoint]) if (!CHECKPOINTS.some((c) => c.id === cp.id)) CHECKPOINTS.push(cp);
   const checkpoints = buildCheckpoints(scene);
   const game = { reached: new Set(), last: 'hall', picked: new Set(), opened: new Set() };
   // Saves keep your exact spot too, so reloading the page (or a game update) puts you right back where you were.
@@ -326,7 +330,7 @@ export async function startHall(renderer, audio, opts = {}) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer, stair, scene, save };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer, stair, food, scene, save };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
@@ -388,7 +392,7 @@ export async function startHall(renderer, audio, opts = {}) {
     gun.update(dt, player.moving);
     light.follow(camera.position);
     mall.update(timer.getElapsed());
-    stair.update(player.feet);
+    food.update(timer.getElapsed());
     // pastel haze inside the Endless Stairway hides where it ends (if it ends)
     {
       const inside = stair.inside(camera.position.x, camera.position.z);

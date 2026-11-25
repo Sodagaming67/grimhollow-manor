@@ -3,17 +3,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- The Endless Stairway ----------
 // A secret door at the back of an empty mall shop leads to a giant pastel shaft full of stairs.
-// The shaft really never ends: every "lap" of stairs is the same, so the stairs are built once and copied
-// above and below you, and the copies move along with you. Pastel haze hides the far ends.
+// Every "lap" of stairs is the same, so one lap is built and copied: 4 laps below you and 4 above.
+// Pastel haze hides the far ends, so it LOOKS endless, but there's a floor at the bottom and a ceiling at the top.
 // Stairs spiral up around the walls (one lap = 16 m up), and a long staircase bridge crosses the middle.
-// Only the lap you came in on has the real door (and a lantern), so you can get lost going up or down.
+// Only the lap you came in on has the real door (and a lantern). On the top lap, the painted door on the
+// east wall is real: it leads to the food hall.
 //
 // Layout seen from above (u = east, w = north, measured from the middle of the shaft):
 //   walkways 3 m wide along all four walls, a 18 x 18 m empty middle, the bridge crossing it west -> east.
 export const SW = { H: 12, WALK: 3, P: 16, RISE: 0.25, RUN: 0.45, FLAT: 10.8, STEPS: 16 };
 const { H, WALK, P, RISE, RUN, FLAT, STEPS } = SW;
 const IN = H - WALK;                 // 9: where the walkways end and the empty middle starts
-const COPIES = 8;                    // laps drawn above and below you (the haze hides the rest)
+const KMIN = -4, KMAX = 4;           // laps below and above the one you come in on
+const DOOR_SIDE = 3;                 // the east side's door is the real one (on the top lap)
 const BRIDGE_W = 1.25;               // half the bridge's width
 const BRIDGE_STEPS = 32;
 
@@ -78,8 +80,8 @@ export function buildStairway(scene, door) {
   const Y0 = door.y;                       // the lap you come in on starts at the mall floor
   const cx = door.x, zWall = door.z;       // the hole in the mall's back wall
   const cz = zWall - 6 - H;                // a short hallway, then the shaft
-  const geos = [];
-  const add = (g) => geos.push(g);
+  const geos = [], eastGeos = [];
+  let add = (g) => geos.push(g);
 
   // a box given in side coordinates (a along, c across)
   const sideBox = (s, a0, a1, c0, c1, y0, y1, hex) => {
@@ -108,11 +110,14 @@ export function buildStairway(scene, door) {
   const fakeDoors = [];
   for (const [si, a] of FAKE_DOORS) {
     const s = SIDES[si], y = s.off + sideRise(a);
+    const keep = add;
+    if (si === DOOR_SIDE) add = (g) => eastGeos.push(g);
     add(sideBox(s, a - 0.8, a + 0.8, WALK - 0.08, WALK, y, y + 2.65, COLORS.white));
     add(sideBox(s, a - 0.62, a + 0.62, WALK - 0.1, WALK, y, y + 2.45, [COLORS.peach, COLORS.lavender, COLORS.pink, COLORS.blue][si]));
     add(sideBox(s, a + 0.35, a + 0.47, WALK - 0.18, WALK - 0.1, y + 1.05, y + 1.17, COLORS.yellow)); // knob
     const [u, w] = s.at(a, WALK - 0.6);
-    fakeDoors.push({ u, w, y });
+    fakeDoors.push({ u, w, y, side: si, a });
+    add = keep;
   }
 
   // the bridge: from the west walkway (4 m up) across the middle to the east walkway (12 m up)
@@ -152,18 +157,22 @@ export function buildStairway(scene, door) {
   };
   wall(-H - 0.3, -H, -H - 0.3, H + 0.3, COLORS.wallW);
   wall(-H - 0.3, H + 0.3, -H - 0.3, -H, COLORS.wallS);
-  wall(H, H + 0.3, -H - 0.3, H + 0.3, COLORS.wallE);
+  { const keep = add; add = (g) => eastGeos.push(g); wall(H, H + 0.3, -H - 0.3, H + 0.3, COLORS.wallE); add = keep; }
 
+  // one copy per lap. The north wall (real doorway on lap 0) and the east wall (real door on the top lap)
+  // are separate so the copy on those laps can be swapped for the real thing.
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const lap = new THREE.InstancedMesh(mergeGeometries(geos), mat, COPIES * 2 + 1);
-  // the north wall has the real door in it, but only on the lap you came in on
+  const LAPS = KMAX - KMIN + 1;
   const northGeo = mergeGeometries([box(-H - 0.3, H + 0.3, 0, P, H, H + 0.3, COLORS.wallN), box(-H - 0.3, H + 0.3, 14.2, 14.5, H - 0.05, H, COLORS.white)]);
-  const north = new THREE.InstancedMesh(northGeo, mat, COPIES * 2 + 1);
-  const m4 = new THREE.Matrix4();
-  for (let i = 0; i < COPIES * 2 + 1; i++) lap.setMatrixAt(i, m4.makeTranslation(0, (i - COPIES) * P, 0));
   const group = new THREE.Group();
-  group.add(lap, north);
-  for (const m of [lap, north]) m.frustumCulled = false;
+  const m4 = new THREE.Matrix4();
+  for (const [geo, skip] of [[mergeGeometries(geos), null], [northGeo, 0], [mergeGeometries(eastGeos), KMAX]]) {
+    const inst = new THREE.InstancedMesh(geo, mat, LAPS);
+    for (let k = KMIN; k <= KMAX; k++) inst.setMatrixAt(k - KMIN, k === skip ? m4.makeScale(0, 0, 0) : m4.makeTranslation(0, k * P, 0));
+    inst.frustumCulled = false;
+    group.add(inst);
+  }
+  group.position.set(cx, Y0, cz);
   scene.add(group);
 
   // ----- the real (only once) parts: north wall with the doorway, the hallway, the door in the mall -----
@@ -181,6 +190,29 @@ export function buildStairway(scene, door) {
     once.push(box(-DW - 0.2, DW + 0.2, DH, DH + 0.2, w0, w1, col));
     once.push(box(-DW, DW, -0.3, 0.01, w0, w1, new THREE.Color(0x77726a).lerp(new THREE.Color(COLORS.cream), 1 - t).getHex()));
   }
+  // the floor at the very bottom and the ceiling at the very top
+  const KB = KMIN * P, KT = KMAX * P, CEIL = KT + 15;
+  once.push(box(-H - 0.3, H + 0.3, KB - 0.6, KB - 0.03, -H - 0.3, H + 0.3, COLORS.cream));
+  once.push(box(-H - 0.3, H + 0.3, CEIL, CEIL + 0.5, -H - 0.3, H + 0.3, COLORS.cream));
+  // a pastel checkerboard on the bottom floor
+  for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) if ((i + j) % 2 === 0) once.push(box(i * 3, i * 3 + 3, KB - 0.04, KB - 0.025, j * 3, j * 3 + 3, COLORS.lavender));
+  // the east wall on the top lap, with the real door (open) where the painted ones are on the other laps
+  const ed = fakeDoors.find((d) => d.side === DOOR_SIDE);
+  const EY = KT + ed.y, ew0 = ed.w - DW, ew1 = ed.w + DW;
+  once.push(box(H, H + 0.3, KT, KT + P, -H - 0.3, ew0, COLORS.wallE), box(H, H + 0.3, KT, KT + P, ew1, H + 0.3, COLORS.wallE));
+  once.push(box(H, H + 0.3, KT, EY, ew0, ew1, COLORS.wallE), box(H, H + 0.3, EY + DH, KT + P, ew0, ew1, COLORS.wallE));
+  once.push(box(H - 0.05, H, KT + 14.2, KT + 14.5, -H - 0.3, ew0 - 0.15, COLORS.white), box(H - 0.05, H, KT + 14.2, KT + 14.5, ew1 + 0.15, H + 0.3, COLORS.white));
+  once.push(box(H - 0.08, H, EY, EY + DH + 0.15, ew0 - 0.15, ew0, COLORS.white), box(H - 0.08, H, EY, EY + DH + 0.15, ew1, ew1 + 0.15, COLORS.white));
+  once.push(box(H - 0.08, H, EY + DH, EY + DH + 0.15, ew0, ew1, COLORS.white));
+  // the hallway to the food hall: pastel turning old and grimy
+  const FH = 6;
+  for (let k = 0; k < 6; k++) {
+    const t = k / 5, u0 = H + 0.3 + (FH * k) / 6, u1 = H + 0.3 + (FH * (k + 1)) / 6;
+    const col = new THREE.Color(COLORS.wallE).lerp(new THREE.Color(0x6a645c), t).getHex();
+    once.push(box(u0, u1, EY, EY + DH, ew0 - 0.2, ew0, col), box(u0, u1, EY, EY + DH, ew1, ew1 + 0.2, col));
+    once.push(box(u0, u1, EY + DH, EY + DH + 0.2, ew0 - 0.2, ew1 + 0.2, col));
+    once.push(box(u0, u1, EY - 0.3, EY + 0.01, ew0, ew1, new THREE.Color(COLORS.cream).lerp(new THREE.Color(0x58534c), t).getHex()));
+  }
   const fixed = new THREE.Mesh(mergeGeometries(once), mat);
   fixed.position.set(cx, Y0, cz);
   scene.add(fixed);
@@ -191,10 +223,19 @@ export function buildStairway(scene, door) {
   panel.rotation.y = -0.9;
   panel.castShadow = true;
   scene.add(panel);
+  // the real blue door on the top lap, swung open into the hallway
+  const realDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.45, 1.5).translate(0, 1.22, 0.75), new THREE.MeshBasicMaterial({ color: new THREE.Color(COLORS.blue).multiplyScalar(0.85) }));
+  realDoor.position.set(cx + H + 0.32, Y0 + EY, cz + ew0 + 0.05);
+  realDoor.rotation.y = 1.25;
+  scene.add(realDoor);
 
   // ----- where you can stand and walk -----
   // every height repeats each lap: pick the copy of the floor just under your feet
-  const lapH = (base, feet) => Y0 + base + P * Math.floor((feet + 0.65 - Y0 - base) / P);
+  // (only laps that exist count: below the bottom or above the top there's nothing)
+  const lapH = (base, feet) => {
+    const k = Math.floor((feet + 0.65 - Y0 - base) / P);
+    return k < KMIN || k > KMAX ? -Infinity : Y0 + base + P * k;
+  };
   const surfaces = [];
   const L = (u0, u1, w0, w1) => ({ x0: cx + Math.min(u0, u1), x1: cx + Math.max(u0, u1), z0: cz + Math.min(w0, w1), z1: cz + Math.max(w0, w1) });
   for (const s of SIDES) {
@@ -209,12 +250,18 @@ export function buildStairway(scene, door) {
     surfaces.push({ ...L(c0u, c1u, c0w, c1w), solid: false, h: (x, z, feet) => lapH(ch, feet) });
   }
   surfaces.push({ ...L(-IN, IN, -BRIDGE_W, BRIDGE_W), solid: false, h: (x, z, feet) => lapH(4 + bridgeRise(x - cx + IN), feet) });
+  const periodic = [...surfaces];   // the stairs and walkways (the same on every lap)
   surfaces.push({ ...L(-DW, DW, H, H + hallLen), solid: false, h: () => Y0 });
+  surfaces.push({ ...L(-H - 0.3, H + 0.3, -H - 0.3, H + 0.3), solid: false, h: () => Y0 + KB - 0.02 });   // the bottom floor
+  surfaces.push({ ...L(H, H + 0.3 + FH, ew0, ew1), solid: false, h: () => Y0 + EY });                    // hallway to the food hall
 
+  const ys = { y0: Y0 + KB - 2, y1: Y0 + CEIL };
   const rects = [
-    L(-H, H, IN, H), L(-H, H, -H, -IN), L(-H, -IN, -H, H), L(IN, H, -H, H),   // the four walkways
-    L(-IN - 0.8, IN + 0.8, -BRIDGE_W, BRIDGE_W),                               // the bridge
-    { ...L(-DW, DW, H - 1, H + hallLen + 1.5), y0: Y0 - 2, y1: Y0 + 3 },       // the hallway (only on the real lap)
+    ...[L(-H, H, IN, H), L(-H, H, -H, -IN), L(-H, -IN, -H, H), L(IN, H, -H, H)].map((r) => ({ ...r, ...ys })),   // the four walkways
+    { ...L(-IN - 0.8, IN + 0.8, -BRIDGE_W, BRIDGE_W), ...ys },                      // the bridge
+    { ...L(-H, H, -H, H), y0: Y0 + KB - 2, y1: Y0 + KB + 1 },                     // the bottom floor
+    { ...L(-DW, DW, H - 1, H + hallLen + 1.5), y0: Y0 - 2, y1: Y0 + 3 },          // the hallway from the mall (only on lap 0)
+    { ...L(H - 1.2, H + 0.3 + FH + 1.5, ew0, ew1), y0: Y0 + EY - 2, y1: Y0 + EY + 3 }, // the hallway to the food hall (top lap)
   ];
   const footprint = L(-H - 0.3, H + 0.3, -H - 0.3, H + 0.3);
   const inRect = (x, z, r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
@@ -223,29 +270,32 @@ export function buildStairway(scene, door) {
   // things to press E on
   const things = [{ x: cx, z: zWall + 0.8, y: Y0, msg: 'A staff door, left open a crack. The air behind it smells like fresh paint.' }];
   const doorMsgs = ['It\'s not a real door. It\'s painted on the wall.', 'Painted on. The paint is still wet.', 'A door painted on the wall. You hear footsteps on the other side.'];
-  const doorSpots = fakeDoors.map((d, i) => ({ x: cx + d.u, z: cz + d.w, base: d.y, msg: doorMsgs[i % doorMsgs.length] }));
+  const doorSpots = fakeDoors.map((d, i) => ({ x: cx + d.u, z: cz + d.w, base: d.y, msg: doorMsgs[i % doorMsgs.length], side: d.side }));
 
-  let shownLap = null;
   return {
     surfaces, rects, things, doorSpots, footprint,
     lapH,
-    nearH: (base, feet) => Y0 + base + P * Math.round((feet - Y0 - base) / P),
+    // the copy of a painted door nearest you (NaN = none: past the ends, or the real door on the top lap)
+    nearDoorH(d, feet) {
+      const k = Math.round((feet - Y0 - d.base) / P);
+      return k < KMIN || k > KMAX || (k === KMAX && d.side === DOOR_SIDE) ? NaN : Y0 + d.base + P * k;
+    },
+    ceil: Y0 + CEIL,
+    // where the hallway to the food hall comes out (its floor height, and the middle of the doorway)
+    foodDoor: { x: cx + H + 0.3 + FH, z: cz + ed.w, y: Y0 + EY },
     // the lantern on the real lap, just inside the doorway
     checkpoint: { id: 'stairs', name: 'Endless Stairway', x: cx - 3.5, z: cz + H - 0.8, y: Y0, spawn: [cx - 1.8, cz + H - 1.6] },
     // floor-free zone: there's no ground under the shaft, only stairs
     inShaft: (x, z) => inRect(x, z, footprint),
-    inside: (x, z) => inRect(x, z, footprint) || inRect(x, z, hallRect),
-    // keep the copies centered on you, and the real doorway only on the real lap
-    update(feet) {
-      const k = Math.floor((feet + 1 - Y0) / P);
-      if (k === shownLap) return;
-      shownLap = k;
-      group.position.set(cx, Y0 + k * P, cz);
-      for (let i = 0; i < COPIES * 2 + 1; i++) {
-        const real = k + i - COPIES === 0;
-        north.setMatrixAt(i, real ? m4.makeScale(0, 0, 0) : m4.makeTranslation(0, (i - COPIES) * P, 0));
+    // would your body walk into the side of a stair here? (only happens down on the bottom floor)
+    bodyHit(x, z, feet) {
+      for (const s of periodic) {
+        if (!inRect(x, z, s)) continue;
+        const h = s.h(x, z, feet + 2.25);
+        if (h > feet + 0.65) return true;
       }
-      north.instanceMatrix.needsUpdate = true;
+      return false;
     },
+    inside: (x, z) => inRect(x, z, footprint) || inRect(x, z, hallRect),
   };
 }

@@ -75,12 +75,20 @@
 
 - **Endless Stairway** (secret): an old staff door, left open a crack, in the back corner of an empty shop on the
   mall's ground floor (south side). Behind it: a short hallway into a giant pastel shaft of stairs.
-  - Stairs spiral up around the walls and truly never end, up or down (the stairs are copied above and below you
-    and move with you; pink haze hides the ends). A long staircase bridge crosses the middle.
+  - Stairs spiral up around the walls. It LOOKS endless (pink haze hides the ends) but it's 4 laps up and 4 laps
+    down (16 m per lap): a checkerboard floor at the bottom, a ceiling at the top. A long staircase bridge crosses the middle.
   - Floating stairs that make no sense: upside-down, sideways, straight up, a door frame standing alone
   - Doors painted on the walls (press E). Only the lap you came in on has the real door and a lantern,
     so you can get lost going up or down. Lantern = new checkpoint "Endless Stairway".
   - Tested by script: walk 3 laps up, 5 laps down, across the bridge — smooth, no falling off edges
+- **Food Hall** (final boss arena): on the TOP lap of the stairway, the painted door on the blue (east) wall is real.
+  A hallway leads to a huge abandoned food court: a balcony all the way around, a grand staircase down to the floor,
+  8 food stalls (signs missing letters), tables and chairs (some knocked over), a broken skylight, a buzzing pink
+  "FOOD HALL" sign, and a round stage with claw marks where the boss will be. Lantern checkpoint "Food Hall" at the door.
+  - **6 machine guns** on little balconies (2 north, 2 south, 2 east), all aimed at the staircase. They don't shoot yet;
+    they're saved in the code (food.guns: each has the turning part and the muzzle) for the boss fight later.
+  - Tested by script: shop -> 4 laps up -> real door -> food hall -> down the stairs -> stage; ceiling stops you at the
+    top; bottom floor walkable; can't fall off balconies or the stair sides; all gun balconies reachable.
 - **Saving got better**: the game now saves your exact spot (not just the last lantern) every 5 s and when the page
   closes or reloads. Continue puts you right back where you were. Works without lighting any lantern.
   The game always uses port 5190 now (saves are tied to the address). Tested by script.
@@ -92,6 +100,7 @@
 ## What to test
 - Find the secret door in the mall (empty shop, ground floor, back wall). Climb the stairway — does it feel endless?
 - Play a bit, reload the page, press Continue: are you back on the same spot?
+- Climb to the top of the stairway, find the real door, explore the food hall. Look at the machine guns.
 - Light some lanterns, press C and jump between them; quit, reload the page, press Continue
 - Explore the pool maze, the pool, and the mall (both floors, escalators, shops)
 - Go through both balcony doors and explore the mazes (use the flashlight). Do they feel confusing enough?
@@ -111,4 +120,5 @@
   (free tool) to cut texture memory ~4x; merge more small pieces to cut draw steps
 - Shotgun use (story says it comes in handy later)
 - Who is the dark figure? (the Caretaker?)
+- The final boss in the food hall; the machine guns fire at you during the fight
 - Climbing / vine swinging

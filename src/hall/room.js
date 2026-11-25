@@ -712,9 +712,11 @@ export function buildLighting(scene) {
   // The sun's shadow area moves with you (the mansion is too big to cover all at once)
   const snap = 2;
   const follow = (pos) => {
-    const x = Math.round(pos.x / snap) * snap, z = Math.round(pos.z / snap) * snap;
-    if (sun.target.position.x === x && sun.target.position.z === z) return;
-    sun.target.position.set(x, 0, z);
+    // (it follows you up and down too, so high places like the food hall get proper shadows)
+    const x = Math.round(pos.x / snap) * snap, z = Math.round(pos.z / snap) * snap, y = Math.max(0, Math.round((pos.y - 1.7) / 4) * 4);
+    const t = sun.target.position;
+    if (t.x === x && t.y === y && t.z === z) return;
+    sun.target.position.set(x, y, z);
     sun.position.copy(sunDir).multiplyScalar(120).add(sun.target.position);
     sun.shadow.needsUpdate = true; // only redo the big shadow map after you've moved a bit
   };
