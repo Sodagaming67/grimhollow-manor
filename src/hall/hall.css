@@ -1,0 +1,28 @@
+#hall-ui { position: fixed; inset: 0; pointer-events: none; font-family: 'Cinzel', Georgia, serif; color: #e8e1d2; }
+#hall-ui .hidden { display: none !important; }
+#hall-ui button {
+  pointer-events: auto; font-family: inherit; font-size: 1.1rem; letter-spacing: 0.25em; text-transform: uppercase;
+  background: none; border: 1px solid #6b6252; color: #e8e1d2; padding: 0.7rem 1.6rem; cursor: pointer; margin-top: 1.5rem;
+}
+#hall-ui button:hover { background: rgba(255, 240, 210, 0.1); }
+
+#hall-loading, #hall-intro, #hall-pause {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 16px; background: rgba(0, 0, 0, 0.82); pointer-events: auto;
+}
+#hall-loading { background: #000; letter-spacing: 0.3em; }
+#hall-intro p { font-size: clamp(1rem, 2.6vw, 1.5rem); line-height: 2; opacity: 0; animation: hall-fade 2s forwards; }
+#hall-intro p:nth-child(2) { animation-delay: 2s; }
+#hall-intro p:nth-child(3) { animation-delay: 4s; color: #c9a77a; }
+#hall-intro button { opacity: 0; animation: hall-fade 1.5s 5.5s forwards; }
+@keyframes hall-fade { to { opacity: 1; } }
+
+#hall-pause h2 { letter-spacing: 0.4em; font-weight: 400; margin-bottom: 1rem; }
+#hall-pause .keys { line-height: 2; color: #b7ae9c; }
+
+#hall-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
+#hall-prompt { position: absolute; left: 0; right: 0; top: 56%; text-align: center; letter-spacing: 0.2em; text-shadow: 0 1px 4px #000; }
+#hall-toast {
+  position: absolute; left: 16px; right: 16px; bottom: 12%; text-align: center; font-size: 1.1rem; font-style: italic;
+  text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 0.6s;
+}

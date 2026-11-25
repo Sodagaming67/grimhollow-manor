@@ -72,7 +72,7 @@ Backtracking: later tools open locked spots in earlier rooms.
 
 ## Build order
 1. Title screen ✅
-2. Walk, jump, flashlight in one big room
+2. Walk, jump, flashlight in one big room ✅ (Grand Hall, styled after reference photo)
 3. One giant staircase room to test scale
 4. Climbing and vine swinging
 5. Abandoned look test (textures, dust, cobwebs, moonlight) on one room

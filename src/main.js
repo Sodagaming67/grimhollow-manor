@@ -521,7 +521,7 @@ function startAudio() {
   wind.start();
   wobble.start();
 
-  audio = { ctx, buf };
+  audio = { ctx, buf, rainGain, rainFilter };
   document.getElementById('sound-hint').style.opacity = 0;
 }
 
@@ -561,8 +561,15 @@ function showPopup(text) {
   popupText.textContent = text;
   popup.classList.remove('hidden');
 }
-document.getElementById('btn-new').onclick = () =>
-  showPopup('The front door is still being built...\n\nCome back soon. The house will be waiting.');
+let titleRunning = true;
+function startGame() {
+  if (!titleRunning) return;
+  titleRunning = false;
+  document.getElementById('title-screen').remove();
+  flashEl.remove();
+  import('./hall/index.js').then((m) => m.startHall(renderer, audio));
+}
+document.getElementById('btn-new').onclick = startGame;
 document.getElementById('btn-credits').onclick = () =>
   showPopup('Grimhollow Manor\n\nMade by Sodagaming67\nBuilt with Three.js\nFonts: Cinzel by Natanael Gama');
 document.getElementById('popup-close').onclick = () => popup.classList.add('hidden');
@@ -586,6 +593,7 @@ window.addEventListener('resize', () => {
 const clockT = new THREE.Timer();
 const lookTarget = new THREE.Vector3(0, 10, -40);
 function animate() {
+  if (!titleRunning) return;
   clockT.update();
   const dt = Math.min(clockT.getDelta(), 0.05);
   const t = clockT.getElapsed();
@@ -647,3 +655,4 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+if (new URLSearchParams(location.search).has('play')) startGame();
