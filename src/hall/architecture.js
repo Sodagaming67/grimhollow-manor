@@ -27,7 +27,7 @@ export function box(w, h, d, mat, x = 0, y = 0, z = 0, parent) {
 
 // ---------- Walls with arched openings ----------
 // Built flat: u = along the wall, v = up. Openings: { u, w, hs } (center, width, height where the arch starts)
-export function archWall(len, height, thick, openings, mat) {
+export function archWall(len, height, thick, openings, mat, windows = []) {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
   const sorted = [...openings].sort((a, b) => a.u - b.u);
@@ -47,12 +47,23 @@ export function archWall(len, height, thick, openings, mat) {
   s.lineTo(len, height);
   s.lineTo(0, height);
   s.lineTo(0, 0);
+  // window holes that don't touch the floor: { u, w, y0, hs }
+  for (const o of windows) {
+    const hole = new THREE.Path();
+    const l = o.u - o.w / 2, r = o.u + o.w / 2;
+    hole.moveTo(l, o.y0);
+    hole.lineTo(l, o.hs);
+    hole.absarc(o.u, o.hs, o.w / 2, Math.PI, 0, true);
+    hole.lineTo(r, o.y0);
+    hole.lineTo(l, o.y0);
+    s.holes.push(hole);
+  }
   const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false, curveSegments: 24 });
   return shadowy(new THREE.Mesh(geo, mat));
 }
 
 // Arch-shaped band of molding around an opening
-function archBand(w, hs, width, depth, mat) {
+export function archBand(w, hs, width, depth, mat) {
   const r = w / 2, R = r + width;
   const s = new THREE.Shape();
   s.moveTo(-R, 0);

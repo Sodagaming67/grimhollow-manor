@@ -26,3 +26,31 @@
   position: absolute; left: 16px; right: 16px; bottom: 12%; text-align: center; font-size: 1.1rem; font-style: italic;
   text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 0.6s;
 }
+
+/* ---------- Health and inventory ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: 'Cinzel', Georgia, serif; color: #e8e1d2; }
+#hud .hidden { display: none !important; }
+#hall-ui #hall-loading, #hall-ui #hall-intro, #hall-ui #hall-pause { z-index: 10; }
+#hall-ui { z-index: 5; }
+
+#hud-health { position: absolute; left: 20px; top: 18px; display: flex; align-items: center; gap: 10px; text-shadow: 0 1px 4px #000; }
+#hud-health .heart { color: #c0392b; font-size: 1.6rem; filter: drop-shadow(0 0 4px rgba(0,0,0,0.8)); }
+#hud-health .bar { width: min(220px, 40vw); height: 14px; border: 1px solid rgba(232,225,210,0.5); background: rgba(0,0,0,0.45); }
+#hud-health .fill { height: 100%; width: 100%; background: linear-gradient(#d9534f, #8e1f1a); transition: width 0.4s; }
+#hud-health .num { font-size: 0.95rem; min-width: 2.2em; }
+#hud-health.low .heart { animation: hud-beat 0.8s infinite; }
+@keyframes hud-beat { 50% { transform: scale(1.3); } }
+
+#hud-slots { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; }
+#hud-slots .slot {
+  position: relative; width: clamp(42px, 8vw, 58px); height: clamp(42px, 8vw, 58px);
+  background: rgba(10, 9, 8, 0.55); border: 1px solid rgba(232, 225, 210, 0.3);
+  display: flex; align-items: center; justify-content: center;
+}
+#hud-slots .slot.selected { border: 2px solid #d8b56a; background: rgba(60, 48, 25, 0.6); box-shadow: 0 0 10px rgba(216, 181, 106, 0.4); }
+#hud-slots .key { position: absolute; left: 4px; top: 2px; font-size: 0.65rem; color: #a59c8b; }
+#hud-slots .icon { font-size: clamp(1.2rem, 3vw, 1.7rem); }
+#hud-itemname { position: absolute; left: 0; right: 0; bottom: calc(clamp(42px, 8vw, 58px) + 30px); text-align: center; letter-spacing: 0.15em; text-shadow: 0 1px 4px #000; transition: opacity 0.6s; }
+
+#hud-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(150, 0, 0, 0.85) 100%); }
+#hud-dead { position: absolute; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; letter-spacing: 0.2em; z-index: 20; }

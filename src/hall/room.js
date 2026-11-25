@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { pbr, shadowy, makeRng, noise, fbm, canvasTex, blobMask, leafTexture, glowTexture } from './util.js';
 import { M, box, archWall, archDoorway, doubleDoor, cornice, dentils } from './architecture.js';
+import { buildStairs, STAIR, backWindows, WIN } from './stairs.js';
 
 // ---------- Layout (meters) ----------
 export const W = 18;     // hall width  (x from -9 to 9)
-export const L = 44;     // hall length (z from 0 to -44)
-export const H = 12;     // ceiling height
+export const L = 60;     // hall length (z from 0 to -60); the grand staircase fills the last 16 m
+export const H = 16;     // ceiling height
 export const T = 0.6;    // wall thickness
 const HW = W / 2;
 export const ARCH_W = 4.4, ARCH_HS = 7.5;
@@ -64,7 +65,7 @@ export function buildRoom(scene) {
   right.rotation.y = Math.PI / 2;
   right.position.set(HW, 0, 0);
   room.add(right);
-  const back = archWall(W + 2 * T, wallH, T, [], wallMat);
+  const back = archWall(W + 2 * T, wallH, T, [], wallMat, backWindows.map((w) => ({ u: HW + T + w.x, w: WIN.w, y0: WIN.y0, hs: WIN.hs })));
   back.position.set(-HW - T, 0, -L - T);
   room.add(back);
   const front = archWall(W + 2 * T, wallH, T, [], wallMat);
@@ -81,7 +82,7 @@ export function buildRoom(scene) {
 
   // Big carved doors at both ends (the far one and the locked front door behind you)
   const farDoor = doubleDoor(4.8, 8.6, { seed: 3 });
-  farDoor.position.set(0, 0, -L);
+  farDoor.position.set(0, STAIR.landY, -L);
   room.add(farDoor);
   const frontDoor = doubleDoor(5.2, 9.2, { seed: 4 });
   frontDoor.position.set(0, 0, 0);
@@ -148,7 +149,6 @@ export function buildRoom(scene) {
   patch(flaky, 6, 5, -HW + 0.012, 3.5, -7, Math.PI / 2, 21);
   patch(flaky, 5, 6, HW - 0.012, 6, -27, -Math.PI / 2, 22);
   patch(flaky, 6, 4, HW - 0.012, 4, -10, -Math.PI / 2, 23);
-  patch(flaky, 5, 5, 3, 3.5, -L + 0.012, 0, 24);
   patch(flaky, 6, 5, -HW + 0.012, 8, -40, Math.PI / 2, 25);
   patch(flaky, 4, 4, -5, 4, -0.012, Math.PI, 26);
   patch(lath, 7, 9, -HW + 0.01, 6.5, -5, Math.PI / 2, 11);      // big hole like the photo
@@ -156,8 +156,6 @@ export function buildRoom(scene) {
   patch(brick, 4, 3, HW - 0.01, 5.5, -4, -Math.PI / 2, 13);
   patch(brick, 3, 4, HW - 0.01, 9, -21, -Math.PI / 2, 14);
   patch(brick, 5, 3.5, -HW + 0.01, 3, -38, Math.PI / 2, 15);
-  patch(brick, 3.5, 2.5, 4.5, 10, -L + 0.01, 0, 16);
-  patch(lath, 4, 5, -5, 9, -L + 0.01, 0, 17);
   patch(brick, 3, 3, HW - 0.01, 2.5, -36, -Math.PI / 2, 18);
   patch(lath, 3, 4, 6, 9.5, -0.01, Math.PI, 19);
 
@@ -170,19 +168,20 @@ export function buildRoom(scene) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
     p.position.set(x, y, z);
     p.rotation.y = rotY;
+    if (rng() < 0.5) p.scale.x = -1; // mirror some so the reused stains don't look the same
     p.receiveShadow = true;
     room.add(p);
   };
   for (let i = 0; i < 22; i++) {
     const side = i % 2 ? 1 : -1;
-    const z = -1.5 - (i / 22) * (L - 3) - rng() * 1.5;
+    const z = -1.5 - (i / 22) * (-STAIR.zBase - 3) - rng() * 1.5;
     const w = 3 + rng() * 4, h = 5 + rng() * 5;
     const nearArch = sideRooms.some((s) => s.side === side && Math.abs(s.z - z) < ARCH_W / 2 + 1.4 + w / 2);
     if (nearArch) continue;
     stain(w, h, side * (HW - 0.015), H - 1.2 - h / 2, z, -side * Math.PI / 2, 100 + i);
     stain(w * 1.3, 2.5 + rng() * 2, side * (HW - 0.016), 1.4 + rng(), z + 1, -side * Math.PI / 2, 200 + i, true);
   }
-  for (const [z, rot] of [[-L + 0.015, 0], [-0.015, Math.PI]]) {
+  for (const [z, rot] of [[-0.015, Math.PI]]) {
     for (const x of [-6, 0, 6]) {
       stain(5 + rng() * 2, 7 + rng() * 3, x, H - 5, z, rot, 300 + x + z);
       stain(6, 3, x, 1.8, z, rot, 400 + x + z, true);
@@ -203,24 +202,28 @@ export function buildRoom(scene) {
   const floor = shadowy(new THREE.Mesh(floorGeo, pbr('rubble', fw / 3, L / 3, { color: 0xe6e0d6, normalScale: 1.5 })), false, true);
   room.add(floor);
 
+  buildStairs(room);
   buildCeiling(room, rng);
   buildRubble(room, rng);
   buildVines(room, rng);
   return room;
 }
 
-// Brownish water-stain streaks (transparent texture)
+// Brownish water-stain streaks (transparent texture). Only 6 kinds are made and reused.
+const stainCache = {};
 function stainTexture(seed, up) {
-  const rng = makeRng(seed);
-  return canvasTex(256, 512, (g, w, h) => {
+  const key = (Math.abs(Math.round(seed)) % 3) + (up ? 'u' : 'd');
+  if (stainCache[key]) return stainCache[key];
+  const rng = makeRng(Math.abs(Math.round(seed)) % 3 + (up ? 10 : 20));
+  return (stainCache[key] = canvasTex(128, 256, (g, w, h) => {
     const img = g.createImageData(w, h);
     const ox = rng() * 50;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const fy = up ? 1 - y / h : y / h;               // 0 where the stain starts
         const fx = Math.abs(x / w - 0.5) * 2;             // 0 in the middle
-        const streak = fbm(x / 9 + ox, fy * 1.2, 3) * 0.5 + 0.5;   // long vertical drips
-        const blot = fbm(x / 50 + ox, y / 50, 4) * 0.5 + 0.5;
+        const streak = fbm(x / 4.5 + ox, fy * 1.2, 3) * 0.5 + 0.5;   // long vertical drips
+        const blot = fbm(x / 25 + ox, y / 25, 3) * 0.5 + 0.5;
         const reach = 0.35 + streak * 0.75 + blot * 0.2;
         let a = Math.max(0, 1 - fy / reach) * (1 - fx * fx) * (0.45 + blot * 0.6);
         if (Math.abs(fy - reach) < 0.02) a += 0.15;      // darker tide-mark edge
@@ -230,7 +233,7 @@ function stainTexture(seed, up) {
       }
     }
     g.putImageData(img, 0, 0);
-  }, true);
+  }, true));
 }
 
 function buildSideRoom(parent, s, rng) {
@@ -300,14 +303,14 @@ function inSkyHole(x, z, scale = 1) {
 
 function buildCeiling(room, rng) {
   // 1) What's left of the plaster: ragged strips along the walls and a few islands
-  const cw = 360, ch = Math.round(360 * (L / W));
+  const cw = 200, ch = Math.round(200 * (L / W));
   const plasterAlpha = canvasTex(cw, ch, (g, w, h) => {
     const img = g.createImageData(w, h);
     for (let py = 0; py < h; py++) {
       for (let px = 0; px < w; px++) {
         const x = (px / w) * W - HW, z = -(py / h) * L;
         const edge = Math.min(HW - Math.abs(x), -z, L + z);
-        const n = fbm(x * 0.35, z * 0.35, 5);
+        const n = fbm(x * 0.35, z * 0.35, 4);
         let keep = edge < 1.6 + n * 2.4 || n > 0.3;
         if (inSkyHole(x, z, 1.4)) keep = false;
         const v = keep ? 255 : 0;
@@ -460,7 +463,7 @@ function buildRubble(room, rng) {
         x = (rng() - 0.5) * W; z = -rng() * L;
         if (Math.abs(x) < HW - 2 && rng() < 0.5) continue;
       }
-      if (Math.abs(x) < HW - 0.1 && z < -0.3 && z > -L + 0.3) return [x, z];
+      if (Math.abs(x) < HW - 0.1 && z < -0.3 && z > STAIR.zBase + 0.4) return [x, z];
     }
   };
 
@@ -574,7 +577,7 @@ function buildVines(room, rng) {
         for (let k = 0; k < 5; k++) {
           x += Math.cos(dir + (rng() - 0.5)) * 0.9; z += Math.sin(dir + (rng() - 0.5)) * 0.9;
           x = THREE.MathUtils.clamp(x, -HW + 0.3, HW - 0.3);
-          z = THREE.MathUtils.clamp(z, -L + 0.3, -0.3);
+          z = THREE.MathUtils.clamp(z, STAIR.zBase + 0.5, -0.3);
           pts.push(new THREE.Vector3(x, heightAt(x, z) + 0.04, z));
         }
       }
@@ -616,11 +619,11 @@ export function buildLighting(scene) {
 
   const sunDir = new THREE.Vector3(0.35, 1, 0.25).normalize();
   const sun = new THREE.DirectionalLight(0xfff2de, 4.5);
-  sun.position.copy(sunDir).multiplyScalar(40).add(new THREE.Vector3(0, 0, -L / 2));
+  sun.position.copy(sunDir).multiplyScalar(60).add(new THREE.Vector3(0, 0, -L / 2));
   sun.target.position.set(0, 0, -L / 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 });
+  Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 130 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -633,9 +636,9 @@ export function buildLighting(scene) {
     scene.add(bounce);
   }
   // soft fill so dark corners aren't pitch black
-  for (const z of [-6, -20, -34]) {
-    const fill = new THREE.PointLight(0xc8ccd4, 6, 30, 1.4);
-    fill.position.set(0, 8, z);
+  for (const z of [-6, -20, -34, -50]) {
+    const fill = new THREE.PointLight(0xc8ccd4, 7, 32, 1.4);
+    fill.position.set(0, 10, z);
     scene.add(fill);
   }
 

@@ -8,8 +8,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { preloadTextures } from './util.js';
 import { makeMaterials } from './architecture.js';
 import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_LEN, sideRooms } from './room.js';
-import { makePlayer } from './player.js';
+import { makePlayer, RADIUS } from './player.js';
+import { makeHud, makeStarKey, makePage } from './hud.js';
+import { surfaces, railings, STAIR } from './stairs.js';
 import './hall.css';
+
+const TEXTURES = ['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks'];
+// Called from the title screen so the textures download while you're still on the menu
+export function preload() { return preloadTextures(TEXTURES); }
 
 export async function startHall(renderer, audio) {
   const ui = makeUI();
@@ -31,7 +37,7 @@ export async function startHall(renderer, audio) {
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
-  await preloadTextures(['worn_plaster_wall', 'painted_plaster_wall', 'white_rough_plaster', 'damaged_plaster', 'rubble', 'weathered_planks']);
+  await preloadTextures(TEXTURES);
   makeMaterials();
   buildRoom(scene);
   const light = buildLighting(scene);
@@ -46,11 +52,73 @@ export async function startHall(renderer, audio) {
       : { x0: -b, x1: -a, z0: s.z - SIDE_LEN / 2, z1: s.z + SIDE_LEN / 2 });
     walkable.push({ x0: s.side > 0 ? HW - 1 : -a - 1, x1: s.side > 0 ? a + 1 : -HW + 1, z0: s.z - ARCH_W / 2, z1: s.z + ARCH_W / 2 });
   }
-  const player = makePlayer(camera, renderer.domElement, heightAt, walkable);
+  // Stairs, landing, balconies: what you stand on and what blocks you
+  const inRect = (x, z, r, pad) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
+  const level = {
+    groundAt(x, z, feet) {
+      let best = heightAt(x, z);
+      for (const s of surfaces) {
+        if (!inRect(x, z, s, 0)) continue;
+        const h = s.h(x, z);
+        if (h <= feet + 0.65 && h > best) best = h;
+      }
+      return best;
+    },
+    blocked(x, z, feet) {
+      for (const s of surfaces) if (s.solid && inRect(x, z, s, RADIUS) && s.h(x, z) > feet + 0.65) return true;
+      for (const r of railings) {
+        if (!inRect(x, z, r, RADIUS)) continue;
+        const y = r.y(x, z);
+        if (feet > y - 0.6 && feet < y + 1.5) return true;
+      }
+      return false;
+    },
+  };
+  // ---------- Health and inventory ----------
+  const hud = makeHud();
+  hud.add({ id: 'flashlight', name: 'Flashlight  (F)', icon: '🔦' });
+  let dead = false;
+  const onLand = (fall) => {
+    if (fall < 3.2 || dead) return;
+    // falling from high up hurts: jumping off a balcony takes most of your health
+    const died = hud.hurt(Math.round((fall - 3.2) * 13));
+    thud(Math.min(1, fall / 10));
+    if (died) {
+      dead = true;
+      hud.blackout(true);
+      setTimeout(() => {
+        player.teleport(0, -3);
+        camera.rotation.set(0, 0, 0);
+        hud.heal(100);
+        hud.blackout(false);
+        ui.toast('You wake up back by the front door, aching all over.', 4000);
+        dead = false;
+      }, 2500);
+    }
+  };
+  const player = makePlayer(camera, renderer.domElement, level, walkable, onLand);
+
+  // Things lying around to pick up
+  const pickups = [];
+  const addPickup = (mesh, x, y, z, item, msg) => {
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    pickups.push({ mesh, x, y, z, item, msg });
+  };
+  addPickup(makeStarKey(), 7.6, STAIR.topY + 0.05, -41.2, { id: 'starkey', name: 'Star Key', icon: '⭐' },
+    'A small golden key shaped like a star.');
+  addPickup(makePage(), -2.2, STAIR.landY + 0.03, -57.4, { id: 'page1', name: 'Diary Page', icon: '📜' },
+    '"Day 31. The house moved again in the night. I hid the little star key up where only the brave can reach." ');
+
 
   // Things you can try to use
   const things = [
-    { x: 0, z: -L, msg: 'Locked tight. There are four keyholes in the lock.' },
+    { x: 0, z: -L, y: STAIR.landY, msg: 'Locked tight. There are four keyholes in the lock.' },
+    { x: 9, z: -42, y: STAIR.topY, msg: 'The door to the upper floor. Jammed shut.' },
+    { x: -9, z: -42, y: STAIR.topY, msg: 'Scratch marks all over this door... from the inside.' },
+    { x: 7.25, z: STAIR.zBase, y: 0, msg: 'A little door under the stairs. Something rattles behind it.' },
+    { x: -7.25, z: STAIR.zBase, y: 0, msg: 'Locked. A tiny keyhole, shaped like a star.', needs: 'starkey',
+      opened: 'The star key turns! Inside the closet, scratched into the wall: "FOUR KEYS. FOUR WINGS. DO NOT LET HIM SEE YOU."' },
     { x: 0, z: 0, msg: 'The front door. Locked from the outside... somebody did this on purpose.' },
   ];
   for (const s of sideRooms) {
@@ -82,6 +150,16 @@ export async function startHall(renderer, audio) {
   });
 
   // ---------- Sounds: the storm is over, now just wind and dripping water ----------
+  function thud(strength) {
+    if (!audio) return;
+    const c = audio.ctx, now = c.currentTime;
+    const src = c.createBufferSource(); src.buffer = audio.buf;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
+    const g = c.createGain();
+    g.gain.setValueAtTime(1.5 * strength, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(now); src.stop(now + 0.6);
+  }
   if (audio) {
     const t = audio.ctx.currentTime;
     audio.rainGain.gain.cancelScheduledValues(t);
@@ -110,7 +188,11 @@ export async function startHall(renderer, audio) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
+  if (params.has('test')) window.__hall = { level, player, hud, camera };
 
+  // get all the shaders ready in the background before showing the first frame
+  await renderer.compileAsync(scene, camera);
+  composer.render();
   ui.loading(false);
   if (!cam) ui.intro(() => player.controls.lock());
   player.controls.addEventListener('lock', () => ui.paused(false));
@@ -121,7 +203,18 @@ export async function startHall(renderer, audio) {
   const look = new THREE.Vector3();
   let near = null;
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyE' && near && player.controls.isLocked) ui.toast(near.msg, 4000);
+    if (e.code !== 'KeyE' || !near || !player.controls.isLocked) return;
+    if (near.pickup) {
+      const p = near.pickup;
+      if (!hud.add(p.item)) { ui.toast('Your hands are full.'); return; }
+      scene.remove(p.mesh);
+      pickups.splice(pickups.indexOf(p), 1);
+      ui.toast(p.msg, 6000);
+    } else if (near.needs && hud.has(near.needs)) {
+      ui.toast(near.opened, 6000);
+      near.msg = 'An empty closet. The message is still scratched on the wall.';
+      near.needs = null;
+    } else ui.toast(near.msg, 4000);
   });
   renderer.setAnimationLoop(() => {
     timer.update();
@@ -137,9 +230,16 @@ export async function startHall(renderer, audio) {
     for (const t of things) {
       const dx = t.x - camera.position.x, dz = t.z - camera.position.z;
       const d = Math.hypot(dx, dz);
-      if (d < 3.5 && (dx * look.x + dz * look.z) / d > 0.6) near = t;
+      if (d < 3.5 && Math.abs((t.y || 0) - player.feet) < 2 && (dx * look.x + dz * look.z) / d > 0.6) near = t;
     }
-    ui.prompt(near && player.controls.isLocked ? 'E  Try the door' : '');
+    // or something to pick up? (those win over doors)
+    for (const p of pickups) {
+      p.mesh.rotation.y += dt * 1.2;
+      const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 2.4 && Math.abs(p.y - player.feet) < 1.5 && (d < 0.6 || (dx * look.x + dz * look.z) / d > 0.5)) near = { pickup: p };
+    }
+    ui.prompt(!player.controls.isLocked || !near ? '' : near.pickup ? `E  Pick up ${near.pickup.item.name}` : 'E  Try the door');
 
     composer.render();
   });
@@ -159,7 +259,7 @@ function makeUI() {
     </div>
     <div id="hall-pause" class="hidden">
       <h2>Paused</h2>
-      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use<br>G &nbsp;graphics high / fast</p>
+      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>G &nbsp;graphics high / fast</p>
       <button id="hall-resume">Click to continue</button>
     </div>
     <div id="hall-dot"></div>

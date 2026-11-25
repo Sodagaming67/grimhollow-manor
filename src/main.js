@@ -656,3 +656,5 @@ function animate() {
 }
 animate();
 if (new URLSearchParams(location.search).has('play')) startGame();
+// Start downloading the game while the title screen is showing
+else setTimeout(() => import('./hall/index.js').then((m) => m.preload()), 800);

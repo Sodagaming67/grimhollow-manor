@@ -34,7 +34,12 @@ const loader = new THREE.TextureLoader();
 const cache = {};
 const base = import.meta.env.BASE_URL + 'textures/';
 
-export async function preloadTextures(names) {
+let started = null;
+export function preloadTextures(names) {
+  if (!started) started = loadAll(names);
+  return started;
+}
+async function loadAll(names) {
   const jobs = [];
   for (const n of names) {
     for (const kind of ['diff', 'nor_gl', 'rough']) {
@@ -81,9 +86,13 @@ export function canvasTex(w, h, draw, srgb = false) {
 }
 
 // Ragged blob shape (white inside, black outside) for peeled-plaster patches
+// Only a few different shapes are made, then reused (much faster loading)
+const blobCache = {};
 export function blobMask(seed) {
-  const rng = makeRng(seed);
-  return canvasTex(256, 256, (g, w, h) => {
+  const key = seed % 5;
+  if (blobCache[key]) return blobCache[key];
+  const rng = makeRng(key + 1);
+  return (blobCache[key] = canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#000';
     g.fillRect(0, 0, w, h);
     const img = g.getImageData(0, 0, w, h);
@@ -92,14 +101,14 @@ export function blobMask(seed) {
       for (let x = 0; x < w; x++) {
         const dx = (x / w) * 2 - 1, dy = (y / h) * 2 - 1;
         const d = Math.sqrt(dx * dx + dy * dy);
-        const n = fbm(x / 40 + ox, y / 40 + oy, 5);
+        const n = fbm(x / 20 + ox, y / 20 + oy, 4);
         const v = d + n * 0.45 < 0.62 ? 255 : 0;
         const i = (y * w + x) * 4;
         img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
       }
     }
     g.putImageData(img, 0, 0);
-  });
+  }));
 }
 
 export function leafTexture() {
