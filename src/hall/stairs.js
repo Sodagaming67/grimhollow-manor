@@ -317,6 +317,8 @@ function buildBackWindows(g, rng) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0005;
+    sun.shadow.autoUpdate = false; // window light never moves: work out its shadow once
+    sun.shadow.needsUpdate = true;
     g.add(sun, sun.target);
   }
 }

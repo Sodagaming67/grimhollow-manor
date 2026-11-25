@@ -64,3 +64,10 @@
 #hall-cp .sub { color: #a59c8b; margin: 0.5rem 0 1rem; font-style: italic; }
 #hall-cp-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 60vh; overflow-y: auto; }
 #hall-cp-list button { margin-top: 0; min-width: min(320px, 80vw); }
+
+/* ---------- Ammo counter ---------- */
+#hud-ammo {
+  position: absolute; right: 22px; bottom: 24px; font-size: 1rem; letter-spacing: 0.2em; color: #d8cfb8;
+  text-shadow: 0 1px 4px #000; background: rgba(10, 9, 8, 0.5); padding: 6px 12px; border: 1px solid rgba(232, 225, 210, 0.3);
+}
+#hud-ammo b { font-size: 1.5rem; vertical-align: middle; color: #e8c879; }

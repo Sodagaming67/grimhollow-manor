@@ -282,6 +282,8 @@ function buildSideRoom(parent, s, rng) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0005;
+    sun.shadow.autoUpdate = false; // nothing here moves, so work out the shadow once
+    sun.shadow.needsUpdate = true;
     g.add(sun, sun.target);
   } else {
     box(0.3, SIDE_H, SIDE_LEN, wm(SIDE_LEN, SIDE_H), bx, SIDE_H / 2, s.z, g);
@@ -628,6 +630,8 @@ export function buildLighting(scene) {
   Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
   scene.add(sun, sun.target);
 
   // fake bounced light where the sun hits the floor
@@ -712,6 +716,7 @@ export function buildLighting(scene) {
     if (sun.target.position.x === x && sun.target.position.z === z) return;
     sun.target.position.set(x, 0, z);
     sun.position.copy(sunDir).multiplyScalar(120).add(sun.target.position);
+    sun.shadow.needsUpdate = true; // only redo the big shadow map after you've moved a bit
   };
   return { beamMat, dust, sunDir, follow };
 }

@@ -9,6 +9,7 @@ import { preloadTextures } from './util.js';
 import { makeMaterials } from './architecture.js';
 import { buildRoom, buildLighting, heightAt, W, L, T, ARCH_W, SIDE_DEPTH, SIDE_LEN, sideRooms } from './room.js';
 import { makePlayer, RADIUS } from './player.js';
+import { makeShotgunUse } from './shotgun.js';
 import { makeHud, makeStarKey, makeShotgun, SHOTGUN_ICON } from './hud.js';
 import { buildCheckpoints, CHECKPOINTS, loadSave, writeSave, clearSave } from './checkpoints.js';
 import { surfaces, railings, STAIR } from './stairs.js';
@@ -123,6 +124,17 @@ export async function startHall(renderer, audio, opts = {}) {
   };
   const player = makePlayer(camera, renderer.domElement, level, walkable, onLand);
 
+  // The shotgun: hold it by choosing its slot, click to fire. Shells never run out.
+  const gun = makeShotgunUse(scene, camera, audio);
+  hud.onSelect = (item) => {
+    const on = !!item && item.id === 'shotgun';
+    gun.setEquipped(on);
+    hud.setAmmo(on ? 'SHELLS <b>∞</b>' : null);
+  };
+  addEventListener('mousedown', (e) => {
+    if (e.button === 0 && player.controls.isLocked && !dead) gun.fire();
+  });
+
   // Things lying around to pick up
   const pickups = [];
   const addPickup = (mesh, x, y, z, item, msg) => {
@@ -141,7 +153,7 @@ export async function startHall(renderer, audio, opts = {}) {
     const gun = makeShotgun();
     gun.rotation.y = 0.6;
     addPickup(gun, s.x0 + 7, s.y + 0.06, s.front + s.dir * 7, ITEMS.shotgun,
-      `An old shotgun, left behind in ${s.name === 'FOR LEASE' ? 'an empty shop' : s.name}. It might come in handy later...`);
+      `An old shotgun, left behind in ${s.name === 'FOR LEASE' ? 'an empty shop' : s.name}. It might come in handy later... (click to shoot)`);
   }
 
 
@@ -221,6 +233,14 @@ export async function startHall(renderer, audio, opts = {}) {
   ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.2 });
   ao.blendIntensity = 0.9;
   composer.addPass(ao);
+  // keep bullet marks and dust out of the corner-shading effect (it smears thin things into streaks)
+  const aoRender = ao.render.bind(ao);
+  ao.render = (...args) => {
+    const shown = gun.effects.filter((o) => o.visible);
+    for (const o of shown) o.visible = false;
+    aoRender(...args);
+    for (const o of shown) o.visible = true;
+  };
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.7, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -276,7 +296,7 @@ export async function startHall(renderer, audio, opts = {}) {
     camera.rotation.set(pitch, yaw, 0);
   }
   if (params.has('noao')) ao.enabled = false;
-  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups };
+  if (params.has('test')) window.__hall = { level, player, hud, camera, walkable, CHECKPOINTS, game, pickups, gun, renderer };
 
   // get all the shaders ready in the background before showing the first frame
   await renderer.compileAsync(scene, camera);
@@ -333,6 +353,7 @@ export async function startHall(renderer, audio, opts = {}) {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     player.update(dt);
+    gun.update(dt, player.moving);
     light.follow(camera.position);
     mall.update(timer.getElapsed());
     if (figure && figure.userData.t >= 0) {
@@ -396,7 +417,7 @@ function makeUI() {
     </div>
     <div id="hall-pause" class="hidden">
       <h2>Paused</h2>
-      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>C &nbsp;checkpoints<br>G &nbsp;graphics high / fast</p>
+      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>Click &nbsp;shoot (shotgun)<br>C &nbsp;checkpoints<br>G &nbsp;graphics high / fast</p>
       <button id="hall-resume">Click to continue</button>
     </div>
     <div id="hall-cp" class="hidden">

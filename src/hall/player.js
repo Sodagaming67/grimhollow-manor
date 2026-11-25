@@ -24,7 +24,7 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
 
   // Flashlight held in your hand
   const flashlight = new THREE.SpotLight(0xfff1d6, 0, 40, 0.42, 0.45, 1.5);
-  flashlight.castShadow = true;
+  flashlight.castShadow = false; // only works out shadows while switched on (saves a lot of work)
   flashlight.shadow.mapSize.set(1024, 1024);
   flashlight.shadow.bias = -0.0005;
   flashlight.position.set(0.25, -0.25, 0);
@@ -36,6 +36,7 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
     if (e.code === 'KeyF' && controls.isLocked) {
       flashOn = !flashOn;
       flashlight.intensity = flashOn ? 90 : 0;
+      flashlight.castShadow = flashOn;
     }
   });
 
@@ -89,5 +90,5 @@ export function makePlayer(camera, dom, level, walkable, onLand = () => {}) {
     vel.set(0, 0, 0); vy = 0; grounded = true;
   }
 
-  return { controls, update, teleport, get flashOn() { return flashOn; }, get feet() { return feet; } };
+  return { controls, update, teleport, get moving() { return Math.hypot(vel.x, vel.z) > 0.5; }, get flashOn() { return flashOn; }, get feet() { return feet; } };
 }

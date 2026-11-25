@@ -14,6 +14,7 @@ export function makeHud() {
     </div>
     <div id="hud-itemname"></div>
     <div id="hud-slots">${Array.from({ length: SLOTS }, (_, i) => `<div class="slot" data-i="${i}"><span class="key">${i + 1}</span><span class="icon"></span></div>`).join('')}</div>
+    <div id="hud-ammo" class="hidden"></div>
     <div id="hud-hurt"></div>
     <div id="hud-dead" class="hidden"><p>Everything goes dark...</p></div>`;
   document.body.appendChild(el);
@@ -31,6 +32,7 @@ export function makeHud() {
   // ----- inventory -----
   const items = new Array(SLOTS).fill(null);
   let selected = 0;
+  let onSelect = null; // told whenever the chosen item changes
   let nameTimer;
   const showSlots = () => {
     slotEls.forEach((s, i) => {
@@ -43,6 +45,7 @@ export function makeHud() {
     name.style.opacity = 1;
     clearTimeout(nameTimer);
     nameTimer = setTimeout(() => { name.style.opacity = 0; }, 1800);
+    if (onSelect) onSelect(items[selected]);
   };
   addEventListener('keydown', (e) => {
     const n = Number(e.key);
@@ -57,6 +60,12 @@ export function makeHud() {
   showSlots();
   return {
     get health() { return health; },
+    set onSelect(fn) { onSelect = fn; fn(items[selected]); },
+    setAmmo(text) {
+      const a = $('#hud-ammo');
+      a.classList.toggle('hidden', text == null);
+      if (text != null) a.innerHTML = text;
+    },
     setHealth(n) { health = Math.max(1, Math.min(100, n)); showHealth(); },
     ids: () => items.filter(Boolean).map((it) => it.id),
     hurt(n) {

@@ -63,6 +63,16 @@
 - **Old Shotgun** pickup in an empty mall shop (ground floor, north side, around x = 7). Only an item
   for now — it "will come in handy later" (no shooting yet). Saved like other items.
 
+- **Shotgun works**: pick it up (E), choose its slot (1-6 / wheel) to hold it, click to shoot.
+  Unlimited shells (counter shows SHELLS ∞), 0.75 s reload, 8 pellets leave holes + dust puffs,
+  muzzle flash, recoil, bang + reload sounds. Tested by script: pickup, equip, 5 shots, holes appear.
+- **Memory/speed pass**:
+  - Textures on the graphics card: ~384 MB -> ~220 MB (bump/roughness layers shrunk to 1024 px;
+    color layers stay sharp). Texture files on disk: 46 MB -> 23 MB. JavaScript memory ~60 MB.
+  - Drawing work per frame roughly halved (flashlight shadows only when on; still lights and
+    the sun only redo shadows when needed): ~4000 draw steps, ~2 million triangles per frame.
+  - Shadows after this change were NOT re-checked by screenshot (user said skip).
+
 ## Untested (on a real computer)
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
@@ -83,6 +93,8 @@
 - Does it look like the photo? What should change?
 
 ## Next ideas
+- Memory/speed for adding lots more: only load areas near the player; KTX2 compressed textures
+  (free tool) to cut texture memory ~4x; merge more small pieces to cut draw steps
 - Shotgun use (story says it comes in handy later)
 - Who is the dark figure? (the Caretaker?)
 - Climbing / vine swinging
