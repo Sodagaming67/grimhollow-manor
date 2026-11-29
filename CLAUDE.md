@@ -20,7 +20,7 @@ Full design notes: `docs/game-plan.md`.
 - Downloaded art/sound must be CC0 or free-for-any-use. Note the source in `docs/credits.md`.
 
 ## Commits
-- Local git only (no GitHub remote). Do not push.
+- Hosted on GitHub Pages: repo github.com/Sodagaming67/grimhollow-manor, branch `main`. Pushing to `main` redeploys the game (see `.github/workflows/pages.yml`).
 - No `Co-Authored-By:` trailer. Git username: Sodagaming67.
 - Commit after each finished step so long unattended work is saved in pieces.
 
