@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './recorder.js';
 
 // ---------- Renderer, scene, camera ----------
 const canvas = document.getElementById('scene');

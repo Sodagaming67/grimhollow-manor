@@ -395,7 +395,19 @@ export async function startHall(renderer, audio, opts = {}) {
   if (cam) started = true;
   else ui.intro(startPlaying, saved ? (saved.pos ? 'where you left off' : `by the lantern in the ${CHECKPOINTS.find((c) => c.id === game.last).name}`) : null);
   player.controls.addEventListener('lock', () => ui.paused(false));
-  player.controls.addEventListener('unlock', () => ui.paused(true, () => player.controls.lock()));
+  // Browsers refuse to grab the mouse again for about a second after you press Esc,
+  // so if the first try fails, keep trying for a moment instead of doing nothing.
+  const resume = () => {
+    let tries = 0;
+    const tryLock = () => {
+      if (player.controls.isLocked) return;
+      try { const p = player.controls.domElement.requestPointerLock(); p?.catch?.(() => {}); } catch { /* refused */ }
+      if (++tries < 8) setTimeout(tryLock, 250);
+      else ui.resumeHint();
+    };
+    tryLock();
+  };
+  player.controls.addEventListener('unlock', () => ui.paused(true, resume));
 
   // ---------- Game loop ----------
   const timer = new THREE.Timer();
@@ -508,7 +520,7 @@ function makeUI() {
     </div>
     <div id="hall-pause" class="hidden">
       <h2>Paused</h2>
-      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>Click &nbsp;shoot (shotgun)<br>C &nbsp;checkpoints<br>G &nbsp;graphics high / fast</p>
+      <p class="keys">WASD &nbsp;walk<br>Shift &nbsp;run<br>Space &nbsp;jump<br>F &nbsp;flashlight<br>E &nbsp;use / pick up<br>1-6 or wheel &nbsp;choose item<br>Click &nbsp;shoot (shotgun)<br>C &nbsp;checkpoints<br>G &nbsp;graphics high / fast<br>R &nbsp;record video (press again to stop)</p>
       <button id="hall-resume">Click to continue</button>
     </div>
     <div id="hall-cp" class="hidden">
@@ -569,8 +581,11 @@ function makeUI() {
       if (!$('hall-intro').classList.contains('hidden')) return;
       if (!$('hall-cp').classList.contains('hidden')) return;
       $('hall-pause').classList.toggle('hidden', !on);
+      $('hall-resume').textContent = 'Click to continue';
       if (onResume) $('hall-resume').onclick = onResume;
     },
+    // the browser still wouldn't give the mouse back
+    resumeHint() { $('hall-resume').textContent = 'Click again to continue'; },
     prompt(text) { $('hall-prompt').textContent = text; },
     toast(text, ms = 2000) {
       const t = $('hall-toast');

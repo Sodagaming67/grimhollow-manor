@@ -109,7 +109,11 @@
   closes or reloads. Continue puts you right back where you were. Works without lighting any lantern.
   The game always uses port 5190 now (saves are tied to the address). Tested by script.
 
+- **Video recorder**: press R to record, R again to stop; saves "Grimhollow Manor alpha test" to Downloads.
+- **Continue after pause**: keeps trying to grab the mouse back for ~2 s after Esc.
+
 ## Untested (on a real computer)
+- Video recorder (R) and the pause/continue fix
 - How smooth it runs (frames per second). If slow, press G for "fast" graphics.
 - Walking over rubble piles, going into the side rooms
 
