@@ -1,6 +1,6 @@
 # Progress
 
-**Version 1.0: finished (2026-11-25).** Beat the Caretaker in the Food Hall to win.
+**FINISHED — no more updates (2026-12-01).** Version 1.0 is the final version. Beat the Caretaker in the Food Hall to win.
 
 ## Done
 - Project set up (Three.js + Vite, port 5190)
@@ -136,7 +136,7 @@
 - Press F in a dark side room (flashlight)
 - Does it look like the photo? What should change?
 
-## Next ideas
+## Ideas that were never built (project is finished)
 - Memory/speed for adding lots more: only load areas near the player; KTX2 compressed textures
   (free tool) to cut texture memory ~4x; merge more small pieces to cut draw steps
 - Shotgun use (story says it comes in handy later)

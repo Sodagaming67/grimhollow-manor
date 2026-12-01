@@ -1,5 +1,8 @@
 # Grimhollow Manor — Project Rules for Claude
 
+## Status: FINISHED (2026-12-01)
+The user decided to stop working on this game. Version 1.0 is final. Don't start new features unless the user asks.
+
 ## The game
 3D first-person adventure in a GIANT, confusing, abandoned mansion. The player is locked inside.
 **Beating the final boss (the Caretaker, in the Food Hall) wins the game** (user's decision). Should take hours to beat. Should look as realistic as a browser allows.
